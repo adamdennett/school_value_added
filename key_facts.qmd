@@ -559,8 +559,11 @@ schools.** Their number is a count, not a forecast.
   13.7%, and the city is classed as in **consistent decline**
   ([pupil numbers and school places](demographics.qmd)).
 - **Year 7 falls from 2,284 now to about 1,825 in 2032/33 --- a fall of 20%, the
-  9th steepest of 159 areas in England.** The secondary roll falls 10.4% by
-  2029/30.
+  9th steepest of 148 authorities in England.** The secondary roll falls 10.4% by
+  2029/30. The 148 are the authorities with a projection in the
+  [pupil numbers](demographics.qmd) data, which treats Dorset with
+  Bournemouth, Christchurch and Poole, Cumbria and Northamptonshire as single
+  areas and leaves out the Isles of Scilly; City of London has no Year 7.
 - On the school system model, that implies something like **765 surplus Year 7
   places by 2033 --- two and a half average secondary schools' worth** --- and
   **93% of the city's empty Year 7 places currently sit in just three schools**.

@@ -56,7 +56,7 @@ explanation.
 
 ## 4. A demographic time-bomb for schools in the city — locked in, with a deadline
 
-- **Year 7: 2,284 → about 1,825 by 2032/33, a fifth, 9th steepest of 159 areas.**
+- **Year 7: 2,284 → about 1,825 by 2032/33, a fifth, 9th steepest of 148 areas.**
   Those children are already in our primary schools. **~765 surplus places by
   2033**, and **93% of today's empty Year 7 places sit in three schools**.
 - **Longhill: roll 908 → 723 in four years; reserve £961k → £531k; about 3.7

@@ -146,7 +146,7 @@ School active travel routing (Zenodo 10.5281/zenodo.24188820); Census 2021; IMD 
 
 :::: {.columns}
 ::: {.column width="40%" .pts}
-Year 7: **2,284 → about 1,825** by 2032/33, a fifth. 9th steepest decline of 159 LEAs.
+Year 7: **2,284 → about 1,825** by 2032/33, a fifth. 9th steepest decline of 148 LEAs.
 
 About **765 surplus places** by 2033; 93% of today's empty Year 7 places sit in three schools.
 
