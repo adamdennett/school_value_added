@@ -72,6 +72,10 @@ short <- function(x) sub(" School and Sixth Form Centre| Catholic School| Commun
   the best quarter of schools with the same intake. Schools still matter at
   the margin, but a target to undo the national rise would put on each
   school a change the data say is mostly national.
+- **It is not mainly harder intakes, nor parents working from home**
+  ([see below](#sec-rise)). The same intakes miss about half as much school
+  again as before the pandemic, and absence rose about as much where few
+  parents can work from home as where many can ([working from home](#sec-wfh)).
 - **Every figure is in an open dataset** ([download](#sec-data)): for every
   secondary and all seven kinds of absence, what it recorded, what our model
   expects and our target, and the rebuilt DfE-style median and target, with
@@ -825,6 +829,212 @@ mean(pred(m_1819, Z[year == "2024/25"], smear_1819))            # 2024/25 intake
   to `r sprintf("%.0f%%", 100 * (1 - d6("2024/25", "cf_new_intake_old_relations") / dy("2024/25", "model1")))`,
   and the change came everywhere at once.
 
+### Did more working from home keep children at home? {#sec-wfh}
+
+```{r wfh-setup}
+#| include: false
+WF <- readRDS(here::here("data", "working_from_home.rds"))
+WS <- as.data.table(WF$school); WL <- as.data.table(WF$la_fit); LAW <- as.data.table(WF$la); LFS <- as.data.table(WF$lfs)
+WLAB <- c(dwfh = "Rise in working from home, from the neighbourhood's occupations",
+          res = "Extra time at home, 2022 (Google)", wp = "Fewer workplace visits, 2022 (Google)",
+          fri = "Fridays' extra time at home over midweek, 2022 (Google)")
+OLAB <- c(overall = "Overall absence", illness = "Illness", auth_other = "Other authorised",
+          unauth = "Unauthorised", persistent = "Persistent absence (% of pupils)")
+ws <- function(m, o = "overall", t = "2025/26", ctl = TRUE) { k <- ctl; WS[measure == m & outcome == o & to == t & l4 == k] }
+wl <- function(m, o, g, r = TRUE) WL[measure == m & outcome == o & group == g & region == (r)]
+ci_txt <- function(x) sprintf("%+.1f%% (%.1f to %.1f)", x$pct, x$lo, x$hi)
+W0 <- as.data.table(WF$W); WQ <- as.data.table(WF$quart)
+mres <- mean(W0$res, na.rm = TRUE)
+imp <- function(e) 100 * (exp(e / WF$sds[["res"]] * mres) - 1)        # the school estimate, scaled to the mean area
+r25 <- ws("res")
+cap_la <- sprintf("The estimates behind the chart: %% bigger rise in absence, 2018/19 to 2024/25, per standard deviation more working from home across %d local authorities (95%% interval), with region. Mean rise (enrolment-weighted): overall absence %s for all pupils, %s disadvantaged, %s non-disadvantaged. More secondary pupils were disadvantaged in 2024/25, so the rise for all pupils is larger than for either group.", max(WL$las), sprintf('%.0f%%', wl('res', 'overall', 'All pupils')$rise), sprintf('%.0f%%', wl('res', 'overall', 'Disadvantaged')$rise), sprintf('%.0f%%', wl('res', 'overall', 'Non-disadvantaged')$rise))
+```
+
+One explanation offered for the rise is that many more parents now work from
+home for some or all of the week. A child who is a bit unwell, anxious or
+reluctant can then stay at home with a parent there, where before the
+pandemic both parents had to commute and the child had to go to school. If
+that is a large part of the rise, absence should have risen more, for the
+same intake, where working from home grew most, and most for the children of
+the parents who work from home, who are mostly not disadvantaged.
+
+**Two measures of working from home, neither from a lockdown.** The 2021
+Census asked how people travel to work, but Census day (21 March 2021) fell
+in the third lockdown, so it records who could work from home then rather
+than who does now. ONS's local-authority homeworking estimates are for 2020,
+also a lockdown year. Instead:
+
+- **From occupations, for each school's neighbourhood.** The Labour Force
+  Survey gives the share of workers whose main place of work is at or from
+  home, by occupation, in late 2019 and early 2022 (@tbl-wfh-lfs).
+  Working from home rose by about 20 to 30 points among managers,
+  professionals and office staff, and barely at all in trades, caring,
+  process and elementary jobs. Applying those rates to the occupations of
+  the working residents in each output area (Census 2021; occupation, not
+  place of work) gives the share of residents who would work mainly from
+  home at each date, and the rise between them. Averaged over the 150 output
+  areas nearest each school, as neighbourhood education is, it ranges from
+  `r f1(min(W0$dwfh))` to `r f1(max(W0$dwfh))` points (England
+  `r f1(WF$england_occ$wfh19)`% to `r f1(WF$england_occ$wfh22)`%).
+- **Observed, for each local authority.** Google's Community Mobility
+  Reports count time spent at home and visits to workplaces from phones'
+  location history, against the same weekday in January and February 2020.
+  We take the term-time weekdays of March to October 2022, after the last
+  restrictions ended and before the reports stopped: across authorities
+  people spent `r f1(min(W0$res, na.rm = TRUE))`% to
+  `r f1(max(W0$res, na.rm = TRUE))`% more time at home than before the
+  pandemic (`r f1(mres)`% for the typical school's area), and made
+  `r sprintf("%.0f%%", mean(W0$wp, na.rm = TRUE))` fewer visits to
+  workplaces. We also take Fridays' extra time at home over Tuesday to
+  Thursday, since hybrid workers favour Fridays at home.
+
+```{r tbl-wfh-lfs}
+#| echo: false
+#| tbl-cap: "Workers whose main place of work is at or from home (%), England, by occupation (SOC 2020 major group). Source: ONS, *Homeworking in the UK - regional patterns: 2019 to 2022*, Labour Force Survey, worksheet 4. 'At or from home' includes using home as a base, which is why skilled trades are high in both periods."
+kable(LFS[, .(Occupation = occupation, `October to December 2019` = f1(r19), `January to March 2022` = f1(r22), Change = sprintf("%+.1f", r22 - r19))], align = "lrrr")
+```
+
+The two measures agree reasonably well (correlation
+`r sprintf("%.2f", WF$cors["dwfh", "res"])` across schools), and both
+follow neighbourhood education closely (`r sprintf("%.2f", WF$cors["dwfh", "z_l4"])` and
+`r sprintf("%.2f", WF$cors["res", "z_l4"])`). So we test them with and without
+neighbourhood education alongside the rest of the intake.
+
+**Schools.** For each school, the change in its absence from 2018/19 to
+2025/26 (autumn and spring, the same terms in both years), on each measure,
+with nothing else; then with the school's 2018/19 intake, the change in its
+intake, and its region; then adding neighbourhood education.
+
+```{r fig-wfh-school}
+#| echo: false
+#| fig-height: 7.6
+#| fig-width: 9
+#| fig-cap: "How much more absence rose from 2018/19 to 2025/26 (autumn and spring terms) per standard deviation more working from home, by measure and type of absence, with 95% intervals clustered by local authority. Three specifications: the measure alone; with the school's 2018/19 intake, the change in its intake and region; and adding neighbourhood education. Filled dots: different from zero."
+#| fig-alt: "Dot-and-interval chart, one panel per type of absence, rows for the four measures of working from home. Almost every estimate is within a few per cent of zero either way. Google's extra time at home, with intake controls, goes with a rise about 2% bigger per standard deviation; schools in neighbourhoods where working from home grew most saw smaller rises before controls; Fridays' extra time at home goes with a smaller rise in other authorised absence, and the occupation measure with a smaller rise in illness."
+SPEC <- c(raw = "The measure alone", noL4 = "With intake and region", L4 = "And neighbourhood education")
+PS <- rbind(WS[to == "2025/26" & l4 == TRUE, .(measure, outcome, spec = "raw", b = raw_pct, se = 100 * exp(raw) * raw_se)],
+            WS[to == "2025/26" & l4 == FALSE, .(measure, outcome, spec = "noL4", b = pct, se = 100 * exp(est) * se)],
+            WS[to == "2025/26" & l4 == TRUE, .(measure, outcome, spec = "L4", b = pct, se = 100 * exp(est) * se)])
+PS[, `:=`(row = WLAB[measure], group = factor(SPEC[spec], SPEC), panel = factor(OLAB[outcome], OLAB))]
+ci_plot(PS[order(match(measure, names(WLAB)))], "% bigger rise in absence per standard deviation more working from home", ncol = 2, wrap = 30)
+```
+
+```{r tbl-wfh-school}
+#| echo: false
+#| tbl-cap: "The estimates behind the chart: % bigger rise in absence, 2018/19 to 2025/26, per standard deviation more working from home (95% interval, clustered by local authority). One SD is 2.6 points of the occupation-based rise, 1.4% more time at home, 7.0% fewer workplace visits, 0.4% more Friday time at home. 2018/19 to 2024/25 gives much the same."
+TS <- dcast(PS, measure + outcome ~ spec, value.var = c("b", "se"))
+TS[, `:=`(Measure = WLAB[measure], Absence = OLAB[outcome])]
+cell <- function(b, se) sprintf("%+.1f (%.1f to %.1f)", b, b - 1.96 * se, b + 1.96 * se)
+TS <- TS[order(match(measure, names(WLAB)), match(outcome, names(OLAB)))]
+kable(TS[, .(Measure, Absence, `Measure alone` = cell(b_raw, se_raw), `With intake and region` = cell(b_noL4, se_noL4), `And neighbourhood education` = cell(b_L4, se_L4))], align = "llrrr")
+```
+
+The school model, for school $i$ with measure $w_i$ (standardised):
+
+$$\Delta \log(y_i + 0.1) = \gamma\, w_i + x_{i,2018/19}'\beta + \Delta x_i'\delta + \text{region}_i + e_i,$$
+
+where $x_{i,2018/19}$ is the absence model's intake in 2018/19 (R/65) and
+$\Delta x_i$ the change in its census and SEN characteristics to 2025/26.
+
+```r
+fit <- lm(dlog ~ z_res + fsm + sen_sup + ... + z_l4 + sixth + mat + d_fsm + d_sen_sup + ... + region, data = ab)
+sandwich::vcovCL(fit, cluster = ~ la, type = "HC1")                       # R/66
+```
+
+**Three pupil groups, by local authority.** DfE publishes each authority's
+secondary absence for disadvantaged pupils (eligible for free school meals
+at any time in six years) and the rest, for full years. If working from home
+drives the rise, it should show among the non-disadvantaged pupils most of
+all.
+
+```{r fig-wfh-la}
+#| echo: false
+#| fig-height: 7.6
+#| fig-width: 9
+#| fig-cap: "How much more absence rose from 2018/19 to 2024/25 (full years, state-funded secondaries) per standard deviation more working from home, across local authorities, for all, disadvantaged and non-disadvantaged pupils: weighted by 2018/19 enrolments, with region, 95% intervals (HC1). Filled dots: different from zero."
+#| fig-alt: "Dot-and-interval chart, one panel per type of absence, rows for the four measures, three dots per row for all, disadvantaged and non-disadvantaged pupils. Nearly all intervals include zero. Non-disadvantaged pupils show no bigger rise where working from home grew more; the only estimates clear of zero are for disadvantaged pupils' overall and unauthorised absence."
+PL <- WL[region == TRUE, .(row = WLAB[measure], measure, b = pct, se = 100 * exp(est) * se, group, panel = factor(OLAB[outcome], OLAB))]
+ci_plot(PL[order(panel, match(measure, names(WLAB)))], "% bigger rise in absence per standard deviation more working from home", ncol = 2, wrap = 30)
+```
+
+```{r tbl-wfh-la}
+#| echo: false
+#| tbl-cap: !expr cap_la
+TL <- dcast(WL[region == TRUE], measure + outcome ~ group, value.var = c("pct", "lo", "hi"))
+cl <- function(p, l, h) sprintf("%+.1f (%.1f to %.1f)", p, l, h)
+TL <- TL[order(match(measure, names(WLAB)), match(outcome, names(OLAB)))]
+kable(TL[, .(Measure = WLAB[measure], Absence = OLAB[outcome],
+             `All pupils` = cl(`pct_All pupils`, `lo_All pupils`, `hi_All pupils`),
+             Disadvantaged = cl(pct_Disadvantaged, lo_Disadvantaged, hi_Disadvantaged),
+             `Non-disadvantaged` = cl(`pct_Non-disadvantaged`, `lo_Non-disadvantaged`, `hi_Non-disadvantaged`))], align = "llrrr")
+```
+
+For local authority $a$ and pupil group $g$:
+
+$$\log y_{ag,2024/25} - \log y_{ag,2018/19} = \gamma_g\, w_a + \text{region}_a + e_{ag}, \quad\text{weighted by 2018/19 enrolments.}$$
+
+```r
+lm(dlog ~ z_res + region_name, data = LA[group == "Non-disadvantaged"], weights = enr_201819)   # R/66
+sandwich::vcovHC(fit, type = "HC1")
+```
+
+```{r fig-wfh-scatter}
+#| echo: false
+#| fig-height: 3.6
+#| fig-width: 9
+#| fig-cap: "The rise in overall absence from 2018/19 to 2024/25 in each local authority (full years, state-funded secondaries) against extra time spent at home in 2022 (Google), for all, disadvantaged and non-disadvantaged pupils. Dots sized by 2018/19 enrolments; lines are enrolment-weighted fits."
+#| fig-alt: "Three scatter plots of local authorities. Absence rose by roughly 30% to 80% everywhere, whatever the extra time at home, which ranges from about 2% to 10%. The fitted lines are close to flat in all three groups."
+LS <- LAW[!is.na(res), .(res, rise = rise_overall, enr = enr_201819, group = factor(group, names(GROUP_COL)[1:3]))]
+ggplot(LS, aes(res, rise, colour = group)) + geom_point(aes(size = enr), alpha = 0.55) +
+  geom_smooth(aes(weight = enr), method = "lm", formula = y ~ x, se = FALSE, linewidth = 0.9) +
+  facet_wrap(~group) + scale_colour_manual(values = GROUP_COL, guide = "none") + scale_size_area(max_size = 3.2, guide = "none") +
+  labs(x = "Extra time at home, 2022, against early 2020 (%)", y = "Rise in overall absence (%)") + theme_note(11)
+```
+
+- **Little sign of it, and none where it should be strongest.** By the
+  measure built from occupations, schools in neighbourhoods where working
+  from home grew most saw a *smaller* rise
+  (`r sprintf("%.0f%%", WQ[outcome == "overall" & q == "Largest rise", rise])`
+  in the quarter with the largest growth against
+  `r sprintf("%.0f%%", WQ[outcome == "overall" & q == "Smallest rise", rise])`
+  in the smallest), and with intake and neighbourhood education taken into
+  account there is no difference: `r ci_txt(ws("dwfh"))` per standard deviation.
+- **The observed measure shows a small link.** Schools in authorities where
+  people spent more time at home in 2022 saw a slightly bigger rise for the
+  same intake: `r ci_txt(ws("res"))` per standard deviation (about 1.4% more time
+  at home), and `r ci_txt(ws("wp"))` for fewer workplace visits. Before intake
+  is taken into account it goes the other way (`r sprintf("%+.1f%%", ws("res")$raw_pct)`):
+  these are mostly better-off areas, whose absence rose less. Scaled up to the
+  typical area's `r f1(mres)`% extra time at home, and assuming the
+  differences between areas tell us about the change everywhere, the
+  estimate for the same intake would mean absence about `r sprintf("%.0f%%", imp(r25$est))` higher
+  (`r sprintf("%.0f%%", imp(r25$est - 1.96 * r25$se))` to
+  `r sprintf("%.0f%%", imp(r25$est + 1.96 * r25$se))`), against a rise of
+  `r sprintf("%.0f%%", r25$mean_rise)`: at most a modest part.
+- **But it is not in the pupils or the absence where it should be.** Where
+  working from home grew more, absence did not rise more among
+  non-disadvantaged pupils (overall: `r ci_txt(wl("res", "overall", "Non-disadvantaged"))` per SD
+  of time at home; `r ci_txt(wl("dwfh", "overall", "Non-disadvantaged"))` by occupations). The only
+  estimates clear of zero are for *disadvantaged* pupils
+  (`r ci_txt(wl("res", "overall", "Disadvantaged"))`), whose parents are the least
+  likely to work from home. Nor does it show clearly in illness or other
+  authorised absence, the absences a parent at home would most easily call in, and
+  schools in authorities with more extra time at home on Fridays saw a
+  *smaller* rise in other authorised absence. By the occupation measure,
+  illness rose *less* where working from home grew more.
+- **Other studies agree.** Nesta found that local authorities where more
+  people work from home have, if anything, lower absence, and Bath's study
+  of daily attendance found no sign that parents working from home drive
+  the higher absence on Fridays, which they link instead to long weekends
+  and holidays.
+- **What this cannot rule out** is an effect common to every area: if
+  working from home changed how all families treat a day off, whatever their
+  own jobs, comparing places would not see it. And the observed measure is
+  for whole local authorities, not the families at each school. But the
+  rise came as strongly where few parents can work from home as where many
+  can, and most strongly for the pupils whose parents are least likely to,
+  so working from home is unlikely to be more than a small part of it.
+
 ::: {.callout-important}
 ## An answer, of sorts
 - **The rise is mostly a national shift, not something individual schools
@@ -832,6 +1042,10 @@ mean(pred(m_1819, Z[year == "2024/25"], smear_1819))            # 2024/25 intake
   group, every region; intake explains more of absence than before; and it
   is about five times what separates a typical school from the best quarter
   of schools with the same intake.
+- **Nor is it mainly parents working from home.** Absence rose about as
+  much where few parents can work from home as where many can, and most for
+  the pupils whose parents are least likely to; at most a small part of the
+  rise follows working from home ([above](#sec-wfh)).
 - **It is not mainly that intakes got harder.** Fitting the model to each
   year on that year's own intake, the change in intakes accounts for at most
   a quarter of the rise, and none of it once disadvantage is measured by
@@ -872,7 +1086,13 @@ mean(pred(m_1819, Z[year == "2024/25"], smear_1819))            # 2024/25 intake
   avoided it.
 - **Pupil groups:** full years 2018/19 and 2024/25 from DfE's absence by
   characteristics; shares weighted by possible sessions.
+- **Working from home:** the occupation measure assumes each occupation works
+  from home as it does across England (no regional differences), and uses the
+  Labour Force Survey's early 2022, when some guidance to work from home had
+  only just ended; Google's measure is for whole local authorities and for
+  phone users who allow location history, and ends in October 2022.
 - **Code:** `R/63_covid_shift_control.R`, with each year's intake from `R/65_absence_by_year.R`.
+- **Code:** `R/66_working_from_home.R` (working from home).
 :::
 
 ## The data: expected absence for every secondary, two ways {#sec-data}
@@ -1076,4 +1296,5 @@ published termly statistics.
 - DfE, [*Pupil attendance in schools*](https://explore-education-statistics.service.gov.uk/find-statistics/pupil-attendance-in-schools) and its [methodology](https://explore-education-statistics.service.gov.uk/methodology/pupil-attendance-in-schools).
 - Reports of the Minister's letter on ABIEs: [SecEd](https://www.sec-ed.co.uk/content/news/schools-ai-powered-student-attendance-targets-absence); [Tes](https://www.tes.com/magazine/news/general/dfe-sets-ai-attendance-targets-for-schools); [Browne Jacobson](https://www.brownejacobson.com/insights/school-attendance-targets-2026-what-your-abie-means); [NGA](https://www.nga.org.uk/knowledge-centre/improving-school-attendance/).
 - Data: DfE *Pupil absence in schools in England* (school level, 2018/19 and 2021/22 to 2024/25; autumn and spring 2025/26); *Schools, pupils and their characteristics* and *Special educational needs in England*, January 2020 to January 2026; the January 2019 school census (performance tables); consistent financial reporting and academies accounts return, 2024-25; Get Information about Schools; English Indices of Deprivation 2019 (IDACI).
-- Ours: `R/08_absence_causes.R` (the absence models), `R/09_absence_change.R` (the panel over time), `R/59_abie_benchmark.R` (this page), `R/65_absence_by_year.R` (the model fitted to each year on its own intake), `R/61_abie_fairness.R` (the fairness tests), `R/62_attendance_benchmarks.R` (the [open dataset](#sec-data)), `R/63_covid_shift_control.R` (before the pandemic and within reach).
+- Working from home: ONS (2022) [*Homeworking in the UK - regional patterns: 2019 to 2022*](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/employmentandemployeetypes/datasets/homeworkingintheukregionalpatterns), Labour Force Survey, worksheet 4 (occupation); Census 2021 [TS063 occupation](https://www.nomisweb.co.uk/sources/census_2021_bulk), output areas (nomis); Google [COVID-19 Community Mobility Reports](https://www.google.com/covid19/mobility/), 2022 GB file (final release 15 October 2022); DfE *Pupil absence in schools in England*, absence by pupil characteristics, local authorities, 2018/19 and 2024/25. Other studies: Nesta (2023) [*School attendance: analysing causes and impact in pursuit of solutions*](https://www.nesta.org.uk/report/school-attendance-analysing-causes-and-impact-in-pursuit-of-solutions/what-is-driving-increased-absences/); Clifton-Sprigg and James (2024), [Friday absence](https://bera-journals.onlinelibrary.wiley.com/doi/full/10.1002/berj.4066), *British Educational Research Journal* ([summary](https://www.bath.ac.uk/announcements/study-reveals-lower-school-attendance-on-fridays-in-england/)).
+- Ours: `R/08_absence_causes.R` (the absence models), `R/09_absence_change.R` (the panel over time), `R/59_abie_benchmark.R` (this page), `R/65_absence_by_year.R` (the model fitted to each year on its own intake), `R/61_abie_fairness.R` (the fairness tests), `R/62_attendance_benchmarks.R` (the [open dataset](#sec-data)), `R/63_covid_shift_control.R` (before the pandemic and within reach), `R/66_working_from_home.R` (working from home).
