@@ -26,7 +26,7 @@
 #      target" in its area-of-focus analysis. The same 20 schools every year.
 #   3. Our model, each year: R/08's overall-absence model (log absence on the
 #      school characteristics, region and local authority effects) refitted to
-#      each year's absence with the same January 2026 characteristics; the
+#      each year's absence with that year's own characteristics (R/65; 2025/26 here, January 2026); the
 #      expectation is the prediction from intake and region (no local authority
 #      effect), back-transformed with a smearing factor.
 # Output: data/abie_benchmark.rds, writeup/figures/abie_*.png     Rscript R/59_abie_benchmark.R
@@ -85,13 +85,18 @@ bench <- rbindlist(lapply(YEARS, function(yr) {
 CONT <- AC$cont; FACT <- AC$fact
 Z <- copy(D)[, (names(CONT)) := lapply(.SD, function(x) (x - mean(x)) / sd(x)), .SDcols = names(CONT)]
 RHS <- paste(c(names(CONT), names(FACT)), collapse = " + ")
-model <- rbindlist(lapply(YEARS, function(yr) {
+# 2025/26: the January 2026 frame is that year's own intake. Earlier years come from R/65, which fits
+# the same model to each year with that year's own characteristics (not January 2026's).
+model <- rbindlist(lapply("2025/26", function(yr) {
   dd <- merge(Z[, !c("overall")], A[year == yr, .(URN, overall)], by = "URN")
   dd[, .y := log(overall + 0.1)]
   m <- lmer(as.formula(paste(".y ~", RHS, "+ (1 | region / la)")), data = dd, REML = TRUE, control = CTRL)
   lp <- predict(m, re.form = ~ (1 | region))
   data.table(URN = dd$URN, year = yr, actual = dd$overall, model = exp(lp) * mean(exp(dd$.y - lp)) - 0.1)
 }))
+f65 <- here::here("data", "absence_by_year.rds")
+if (!file.exists(f65)) stop("Run Rscript R/65_absence_by_year.R first: it fits each earlier year on its own intake")
+model <- rbind(readRDS(f65)$P[year %in% setdiff(YEARS, "2025/26"), .(URN, year, actual, model)], model)
 
 B <- merge(model, bench, by = c("URN", "year"))
 B <- merge(B, M[, .(URN, SCHNAME, la, region)], by = "URN")

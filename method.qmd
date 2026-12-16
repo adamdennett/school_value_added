@@ -417,12 +417,12 @@ long3 <- function(prefix) {
     tidyr::pivot_longer(starts_with(prefix), names_to = "group", values_to = "v", names_prefix = paste0(prefix, "_")) |>
     filter(!is.na(v)) |> mutate(group = factor(GRP3[group], GRP3), year = factor(YL(as.character(year))), region = factor(region, REG))
 }
-summ <- function(x, dp = 1) sprintf(paste0("%.", dp, "f (%.", dp, "f)"), mean(x, na.rm = TRUE), sd(x, na.rm = TRUE))
-dist_table <- function(cols, labels, by, dp = 1, data = DD, all = "England, all years") {
+summ <- function(x, dp = 1) if (all(is.na(x))) "–" else sprintf(paste0("%.", dp, "f (%.", dp, "f)"), mean(x, na.rm = TRUE), sd(x, na.rm = TRUE))
+dist_table <- function(cols, labels, by, dp = 1, data = DD, all = "England, all years", pool = data) {
   dd <- data |> mutate(year = YL(as.character(year)))
   dd |> group_by(.data[[by]]) |>
     summarise(across(all_of(cols), ~ summ(.x, dp)), n = n(), .groups = "drop") |>
-    bind_rows(dd |> summarise(across(all_of(cols), ~ summ(.x, dp)), n = n()) |> mutate("{by}" := all)) |>
+    bind_rows(pool |> summarise(across(all_of(cols), ~ summ(.x, dp)), n = n()) |> mutate("{by}" := all)) |>
     mutate(n = format(n, big.mark = ",")) |>
     rename(!!!setNames(c(by, cols, "n"), c(ifelse(by == "year", "Year", "Region"), labels, "School-years"))) |> kt(align = paste0("l", strrep("r", length(cols) + 1)))
 }
@@ -514,8 +514,9 @@ dist_table(c("att8_all", "att8_disadvantaged", "att8_non_disadvantaged"), unname
 Recorded absence is the model's input: each school's overall absence for
 the full year. Modelled absence is what the [absence
 model](absence_causes.qmd) expects from the school's intake and region:
-R/08's specification refitted to each year (R/59), with January 2026
-characteristics, so it is available for the
+R/08's specification fitted to each year with that year's own characteristics
+(R/65: the January census and SEN files for the year, the nearest year where
+a release is missing), so it is available for the
 `r format(sum(!is.na(DD$absence_model)), big.mark = ",")` school-years
 whose school is in that model. Both are for all pupils.
 
@@ -525,10 +526,15 @@ recorded absence comes from the same DfE school-level file, for the
 `r format(nrow(DS$pre), big.mark = ",")` schools that are the same school as
 one in the sample, followed through changes of URN (academy conversion, a
 change of trust) with GIAS's successor links as in R/09. Its modelled
-absence is the same model fitted to 2018/19 absence
-(`r format(sum(!is.na(DS$pre$absence_model)), big.mark = ",")` schools).
-Like every year, it uses the January 2026 characteristics, so it shows
-what today's intakes would have predicted then.
+absence is the same model fitted to 2018/19 absence on 2018/19's intake
+(`r format(sum(!is.na(DS$pre$absence_model)), big.mark = ",")` schools): the
+January 2019 census for FSM, EAL, SEN support, EHC plans, sex and size;
+January 2020 for ethnicity and SEN primary need, and January 2023 for young
+carers (the first releases here); and 2021/22's KS2 and mobility (the
+2018/19 performance tables are no longer published, and that cohort's KS2
+was in levels, not scaled scores). Modelled absence is low in 2018/19 not
+because intakes were very different but because the same intakes went with
+much less absence then: see [what the rise is made of](attendance_expectations.qmd#sec-rise).
 
 ```{r dist-abs-prep}
 #| include: false
@@ -598,6 +604,16 @@ The continuous terms of the value added model, on their natural scale
 standardised). They describe each school's whole intake, so there is one
 value a school-year for all three pupil groups.
 
+2018/19 is added to the by-year plot and table for the inputs that come from
+the January school census, the same file as the model's own (r > 0.999
+against them in 2024/25): EAL, SEN support and EHC plans, and whole-school
+FSM6, shown beside the model's own disadvantage term (the KS4 cohort's FSM6
+or looked-after, from the performance tables; r = 0.97 with whole-school
+FSM6 in 2024/25) for every year. The cohort measures, KS2 and mobility, come
+from the 2018/19 performance tables, which are no longer published, and
+neighbourhood education is fixed (Census 2021). The by-region views keep
+the model's four years.
+
 ```{r dist-inputs-prep}
 #| include: false
 IV <- DV |> filter(kind == "input")
@@ -605,15 +621,20 @@ IL <- DL |> select(URN, year, region, all_of(IV$var)) |>
   tidyr::pivot_longer(all_of(IV$var), names_to = "var", values_to = "v") |> filter(!is.na(v)) |>
   mutate(var = factor(IV$label[match(var, IV$var)], IV$label))
 # clip the far tail of the skewed shares so the clouds can be read; the tables keep every value
+IL0 <- DS$pre |> mutate(year = factor("2018/19", YRS)) |> select(URN, year, region, any_of(IV$var)) |>
+  tidyr::pivot_longer(-c(URN, year, region), names_to = "var", values_to = "v") |> filter(!is.na(v)) |>
+  mutate(var = factor(IV$label[match(var, IV$var)], IV$label), region = factor(as.character(region), REG))
+IL <- bind_rows(IL0, IL |> mutate(year = factor(as.character(year), YRS)))
 IL <- IL |> group_by(var) |> mutate(cap = quantile(v, 0.995)) |> filter(v <= cap) |> ungroup()
+ILR <- IL |> filter(year != "2018/19")
 ```
 
 ::: {.panel-tabset}
 ### By year
 
 ```{r fig-dist-inputs-year}
-#| fig-cap: "The value added model's continuous inputs, each school-year, by year. The top 0.5% of each share is left out of the plot so the rest can be read; the tables keep every value."
-#| fig-alt: "Seven raincloud panels by year: disadvantage, KS2, EAL, neighbourhood education, SEN support, EHCP and mobility. Most are stable from year to year; KS2 prior attainment steps up after 2021/22 and SEN support and EHCP rise slightly."
+#| fig-cap: "The value added model's continuous inputs, each school-year, by year, with 2018/19 (before the pandemic) for the inputs from the school census. The top 0.5% of each share is left out of the plot so the rest can be read; the tables keep every value."
+#| fig-alt: "Eight raincloud panels by year: disadvantage (KS4 cohort and whole school), KS2, EAL, neighbourhood education, SEN support, EHCP and mobility. Whole-school FSM6 was about the same in 2018/19 (about 29%) as since (about 28%); SEN support and EHC plans rose steadily from 2018/19; EAL edged up; KS2 prior attainment steps up after 2021/22. KS2, mobility, cohort FSM6 and neighbourhood education have no 2018/19 value."
 #| fig-width: 10
 #| fig-height: 8
 rain(IL, "year", "v", "var", dot = 0.25, adj = 1.3) + facet_wrap(~ var, scales = "free_y", ncol = 4, labeller = label_wrap_gen(28)) +
@@ -626,10 +647,10 @@ rain(IL, "year", "v", "var", dot = 0.25, adj = 1.3) + facet_wrap(~ var, scales =
 
 ```{r fig-dist-inputs-region}
 #| fig-cap: "The value added model's continuous inputs, each school-year 2021/22 to 2024/25, by region. The top 0.5% of each share is left out of the plot; the tables keep every value."
-#| fig-alt: "Seven raincloud panels by region. London stands out with the most EAL and the highest neighbourhood education, and with the North East the most disadvantage; the North East has the least EAL."
+#| fig-alt: "Eight raincloud panels by region. London stands out with the most EAL and the highest neighbourhood education, and with the North East the most disadvantage; the North East has the least EAL."
 #| fig-width: 10
 #| fig-height: 11
-rain(IL, "region", "v", "var", horizontal = TRUE, dot = 0.2, adj = 1.3) + facet_wrap(~ var, scales = "free_x", ncol = 3, labeller = label_wrap_gen(30)) +
+rain(ILR, "region", "v", "var", horizontal = TRUE, dot = 0.2, adj = 1.3) + facet_wrap(~ var, scales = "free_x", ncol = 3, labeller = label_wrap_gen(30)) +
   scale_fill_manual(values = rep(c(DPURPLE, BPURPLE, MPURPLE, BLUE), 2), guide = "none") +
   scale_colour_manual(values = rep(c(DPURPLE, BPURPLE, MPURPLE, BLUE), 2), guide = "none") +
   labs(x = NULL, y = NULL) + theme_note(10)
@@ -638,13 +659,16 @@ rain(IL, "region", "v", "var", horizontal = TRUE, dot = 0.2, adj = 1.3) + facet_
 ### Table
 
 ```{r tbl-dist-inputs}
-dist_table(IV$var, c("FSM6 %", "KS2 (centred)", "EAL %", "Neighbourhood L4+ %", "SEN support %", "EHCP %", "Mobility %"), "year")
-dist_table(IV$var, c("FSM6 %", "KS2 (centred)", "EAL %", "Neighbourhood L4+ %", "SEN support %", "EHCP %", "Mobility %"), "region")
+ILAB <- c("FSM6 %, KS4 cohort", "FSM6 %, whole school", "KS2 (centred)", "EAL %", "Neighbourhood L4+ %", "SEN support %", "EHCP %", "Mobility %")
+dist_table(IV$var, ILAB, "year", data = bind_rows(DS$pre |> mutate(year = "2018-19"), DD |> mutate(year = as.character(year))),
+           all = "2021/22 to 2024/25, pooled", pool = DD)
+dist_table(IV$var, ILAB, "region")
 ```
 :::
 
 Code: `R/64_distributions.R` builds the school-year table from the model's
-inputs (R/01), value added (R/02) and the yearly absence model (R/59).
+inputs (R/01), value added (R/02), the January 2019 census and the yearly absence
+model (R/65, each year on its own intake).
 
 # Shrinkage, and what the four-year figure is {#sec-shrinkage}
 

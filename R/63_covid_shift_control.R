@@ -10,7 +10,7 @@
 #      "realistic target") goes back towards the same schools' 2018/19 median; and how many schools
 #      now record no more absence than their similar schools typically did before the pandemic.
 #   2. Within a school's reach? Four comparisons:
-#      a. The common shift. Our absence model (R/08 specification, January 2026 characteristics,
+#      a. The common shift. Our absence model (R/08 specification, each year's own characteristics (R/65),
 #         region and local-authority effects) fitted to each year from 2016/17. The national level
 #         rises; does the spread of schools around what their intake predicts (the residual, the
 #         part a school might own) grow with it, or does the intake explain as much as before?
@@ -69,9 +69,21 @@ CONT <- AC$cont; FACT <- AC$fact
 Z <- copy(D)[, (names(CONT)) := lapply(.SD, function(x) (x - mean(x)) / sd(x)), .SDcols = names(CONT)]
 RHS <- paste(c(names(CONT), names(FACT)), collapse = " + ")
 YEARS <- c(201617L, 201718L, 201819L, 202122L, 202223L, 202324L, 202425L, 202526L)
+# Each year's own intake (R/65): 2018/19 and 2021/22 on from that year's census (nearest year where a
+# release is missing), 2016/17 and 2017/18 take 2018/19's (no census for them here); 2025/26 is the
+# January 2026 frame. Standardised with the January 2026 means and SDs, as Z.
+XY <- readRDS(here::here("data", "absence_by_year.rds"))$X
+mu <- sapply(names(CONT), function(v) mean(D[[v]], na.rm = TRUE)); sdv <- sapply(names(CONT), function(v) sd(D[[v]], na.rm = TRUE))
+Z_year <- function(t) {
+  if (t == NOW) return(Z)
+  yr <- if (t < PRE) "2018/19" else paste0(substr(t, 1, 4), "/", substr(t, 5, 6))
+  x <- copy(XY[year == yr, c("URN", names(CONT), names(FACT), "region", "la"), with = FALSE])
+  for (v in names(CONT)) set(x, j = v, value = (x[[v]] - mu[[v]]) / sdv[[v]])
+  x[complete.cases(x)][, `:=`(region = factor(region), la = factor(la))][]
+}
 fits <- list(); resid_all <- list()
 for (o in c("overall", "persistent", "unauth", "illness")) for (t in YEARS) {
-  yy <- yv(o, t); dd <- copy(Z[, !OUT[OUT %in% names(Z)], with = FALSE])[, y := unname(yy[as.character(URN)])][!is.na(y)]
+  yy <- yv(o, t); dd <- copy(Z_year(t)[, !OUT[OUT %in% names(Z)], with = FALSE])[, y := unname(yy[as.character(URN)])][!is.na(y)]
   dd[, .y := log(y + 0.1)]
   m <- lmer(as.formula(paste(".y ~", RHS, "+ (1 | region / la)")), data = dd, REML = TRUE, control = CTRL)
   vc <- as.data.frame(VarCorr(m)); vfix <- var(as.vector(getME(m, "X") %*% fixef(m)))

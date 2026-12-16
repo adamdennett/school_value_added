@@ -121,7 +121,7 @@ dict <- rbind(
              unit = c("percentage points", rep("% of sessions", 4)),
              description = c("Similar-schools top quarter minus our model's top quarter: how much harder (negative) or easier the DfE-style target is than the intake-based one.",
                              "Recorded overall absence, full year 2024/25.",
-                             "Our model's expectation for 2024/25 (R/08 specification refitted to 2024/25, R/59).",
+                             "Our model's expectation for 2024/25 (R/08 specification refitted to 2024/25 with that year's own characteristics, January 2025 census and SEN files; R/65 via R/59).",
                              "Median of the 20 rebuilt similar schools, 2024/25.",
                              "Top quarter of the 20 rebuilt similar schools, 2024/25.")),
   data.table(column = names(pre)[-1], measure = rep(c("Overall absence", "Persistent absence"), each = 3),

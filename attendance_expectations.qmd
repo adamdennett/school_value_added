@@ -146,7 +146,7 @@ lists that are published:
   year.
 - **Our model, each year:** the overall-absence model on
   [What goes with school absence](absence_causes.qmd#sec-full), refitted to
-  each year, giving each school's expected absence from its intake and region
+  each year with that year's own intake (R/65; January 2026 for 2025/26), giving each school's expected absence from its intake and region
   (no local authority effect, as the similar-schools comparison has none).
 
 ## Does it agree with our model? {#sec-agree}
@@ -577,7 +577,7 @@ ggplot(MP, aes(pct, what, fill = kind)) +
 #| echo: false
 #| fig-height: 3.4
 #| fig-width: 8.5
-#| fig-cap: "How much of the difference between schools their intake explains, each year: the share of the variance in log absence explained by the model's characteristics (marginal R², our model with region and local-authority effects, January 2026 characteristics). Autumn and spring terms; no 2019/20 or 2020/21."
+#| fig-cap: "How much of the difference between schools their intake explains, each year: the share of the variance in log absence explained by the model's characteristics (marginal R², our model with region and local-authority effects, each year's own characteristics: that year's census where there is one, the nearest year where not, so 2016/17 and 2017/18 take 2018/19's). Autumn and spring terms; no 2019/20 or 2020/21."
 #| fig-alt: "Line chart, 2016/17 to 2025/26: intake explains about half of the variation between schools in overall and persistent absence before the pandemic, and about three-fifths to two-thirds after it."
 F2 <- FT[outcome %in% c("overall", "persistent")][, `:=`(x = tp %/% 100, measure = OUT_LAB[outcome], era = fifelse(tp < 202000, "pre", "post"))]
 ggplot(F2, aes(x, 100 * r2_intake, colour = measure)) +
@@ -629,7 +629,7 @@ co <- CM[outcome == "overall"]
 #| fig-height: 3.6
 #| fig-width: 8.5
 #| fig-cap: "The rise in absence from before the pandemic (2016/17 to 2018/19) to now (2023/24 to 2025/26), by how a school's absence compared with what its intake predicts before the pandemic, in quarters. Autumn and spring terms; schools with all six years."
-#| fig-alt: "Bar chart: schools with the least absence for their intake before the pandemic saw the largest rises (overall +70%, persistent +115%); those with the most saw the smallest (+35% and +40%)."
+#| fig-alt: "Bar chart: schools with the least absence for their intake before the pandemic saw the largest rises (overall +67%, persistent +110%); those with the most saw the smallest (+39% and +46%)."
 RQ <- rbindlist(lapply(c("overall", "persistent", "unauth"), function(o) cbind(outcome = o, PR[outcome == o]$rise_q[[1]])))
 RQ[, measure := factor(OUT_LAB[outcome], OUT_LAB[c("overall", "persistent", "unauth")])]
 RQ[, q := factor(q, c("Best quarter", "Second", "Third", "Worst quarter"),
@@ -646,7 +646,7 @@ ggplot(RQ, aes(q, rise, fill = q)) + geom_col(width = 0.65) +
 #| fig-height: 3
 #| fig-width: 8.5
 #| fig-cap: "How much a school's standing before the pandemic carried into its change: the coefficient on its pre-pandemic residual in a regression of the change in log absence (dots, 95% intervals, robust standard errors), against what noise alone would give (crosses). 0 would mean every school rose by the same proportion; −1 that pre-pandemic differences vanished entirely."
-#| fig-alt: "Dot-and-interval chart for four kinds of absence: coefficients between −0.60 and −0.70, far below the −0.08 to −0.13 that noise alone would give."
+#| fig-alt: "Dot-and-interval chart for four kinds of absence: coefficients between −0.51 and −0.65, far below the −0.08 to −0.13 that noise alone would give."
 CI <- PR[, .(row = unname(OUT_LAB[outcome]), b = b_rpre, se = se_rpre, b_noise)]
 rows <- CI$row
 ci_plot(CI, "Coefficient on the pre-pandemic residual") +
@@ -693,6 +693,138 @@ lm(dlog ~ r_pre + fsm + sen_sup + ehcp + semh + ..., data = ab)   # R/63, HC1 st
   absence changed, not just how much of it there is. These data cannot say
   what changed, whether in pupils and families or in what works in school.
 
+### What the rise is made of: different intakes, or the same intakes missing more school {#sec-rise}
+
+```{r rise-setup}
+#| include: false
+AY <- readRDS(here::here("data", "absence_by_year.rds"))
+DY <- as.data.table(AY$decomp); D6 <- as.data.table(AY$decomp_fsm6); WY <- as.data.table(AY$within)
+dy <- function(t, v) DY[to == t][[v]]; d6 <- function(t, v) D6[to == t][[v]]
+r2y <- as.data.table(AY$r2); TM <- as.data.table(AY$terms)[to == "2024/25"]
+rise <- function(t) dy(t, "model1") - dy(t, "model0")
+shr <- function(x, t) sprintf("%.0f%%", 100 * x / rise(t))
+rsn <- function(v) tv(202425L, v) - tv(201819L, v)
+```
+
+The absence model is fitted to each year on that year's own intake (R/65).
+Its expected absence for a school rises from 2018/19 to now for two
+reasons: intakes changed, or the same intakes go with more absence. Pairing
+each year's intakes with each year's fitted model separates the two.
+
+```{r fig-rise-split}
+#| echo: false
+#| fig-height: 3.4
+#| fig-width: 8.5
+#| fig-cap: "The rise in our model's expected overall absence from 2018/19, split into the change in schools' intakes and the change in how absence relates to them, with disadvantage measured as current free school meals (the model's own) or as whole-school FSM6 (eligible at any time in six years). Each bar is the mean over the same schools in both years; the intake part is the range across the two ways of pairing years (2018/19's relationships or this year's). Full years, state-funded secondaries."
+#| fig-alt: "Stacked bars for 2022/23 and 2024/25. With current free school meals, a change in intakes accounts for about half a point to three-quarters of a point of a rise of about three to three and a half points; with whole-school FSM6 it accounts for about nothing. The rest is the same intakes going with more absence."
+SP <- rbind(
+  DY[to %in% c("2022/23", "2024/25"), .(to, measure = "Current free school meals (the model)", intake = (intake_at_old + intake_at_new) / 2,
+                                       lo = pmin(intake_at_old, intake_at_new), hi = pmax(intake_at_old, intake_at_new), total = model1 - model0)],
+  D6[, .(to, measure = "Whole-school FSM6", intake = (intake_at_old + intake_at_new) / 2,
+         lo = pmin(intake_at_old, intake_at_new), hi = pmax(intake_at_old, intake_at_new), total = model1 - model0)])
+SP[, relation := total - intake]
+SL <- melt(SP, id.vars = c("to", "measure", "lo", "hi", "total"), measure.vars = c("intake", "relation"))
+SL[, variable := factor(variable, c("relation", "intake"), c("Same intakes, more absence", "Different intakes"))]
+SL[, to := paste("2018/19 to", to)]
+ggplot(SL, aes(value, measure, fill = variable)) + geom_col(width = 0.6) +
+  geom_errorbarh(data = SP[, .(to = paste("2018/19 to", to), measure, lo, hi)], aes(xmin = lo, xmax = hi, y = measure), inherit.aes = FALSE, height = 0.18, colour = INK) +
+  geom_text(data = SP[, .(to = paste("2018/19 to", to), measure, total)], aes(x = total, y = measure, label = sprintf("+%.1f", total)), inherit.aes = FALSE, hjust = -0.2, size = 3.2, colour = INK) +
+  facet_wrap(~ to) + scale_fill_manual(values = c("Different intakes" = BLUE, "Same intakes, more absence" = MPURPLE), name = NULL, breaks = c("Different intakes", "Same intakes, more absence")) +
+  scale_x_continuous(expand = expansion(mult = c(0.02, 0.15))) + scale_y_discrete(labels = function(x) stringr::str_wrap(x, 22)) +
+  labs(x = "Rise in expected overall absence (percentage points)", y = NULL) + theme_note(11) + theme(legend.position = "top", panel.grid.major.y = element_blank())
+```
+
+```{r tbl-rise-split}
+#| echo: false
+#| tbl-cap: "The split behind the chart: mean expected absence over the same schools in both years, for each pairing of a year's intakes with a year's model. 'Different intakes' at 2018/19's relationships is (this year's intake, 2018/19's model) minus (2018/19's intake, 2018/19's model); at this year's, (this year's intake, this year's model) minus (2018/19's intake, this year's model)."
+tb <- rbind(DY[to %in% c("2022/23", "2024/25"), .(Disadvantage = "Current FSM", to, schools, model0, model1, cf = cf_new_intake_old_relations, intake_at_old, intake_at_new)],
+            D6[, .(Disadvantage = "Whole-school FSM6", to, schools, model0, model1, cf = cf_new_intake_old_relations, intake_at_old, intake_at_new)])
+kable(tb[, .(Disadvantage, Years = paste("2018/19 to", to), Schools = format(schools, big.mark = ","), `2018/19 (%)` = f2(model0), `Later year (%)` = f2(model1),
+             `Later intakes, 2018/19 relationships (%)` = f2(cf),
+             `Different intakes, at 2018/19's relationships` = sprintf("%+.2f (%s)", intake_at_old, pc0(intake_at_old / (model1 - model0))),
+             `at the later year's` = sprintf("%+.2f (%s)", intake_at_new, pc0(intake_at_new / (model1 - model0))))], align = "llrrrrrr")
+```
+
+```{r fig-rise-coefs}
+#| echo: false
+#| fig-height: 5.6
+#| fig-width: 8.5
+#| fig-cap: "How absence relates to each characteristic, 2018/19 and 2024/25: % more overall absence per standard deviation (January 2026 SD), our model fitted to each year on that year's intake, with 95% intervals. Filled dots: different from zero."
+#| fig-alt: "Dot-and-interval chart of the model's characteristics in 2018/19 and 2024/25. Free school meals, White British, mobility and SEMH need go with more absence and higher KS2 with less, by similar proportions in both years."
+CO <- as.data.table(AY$coefs)[year %in% c("2018/19", "2024/25") & term %in% names(AY$labels)]
+CO[, `:=`(row = unname(AY$labels[term]), b = pct, se = 100 * exp(est) * se, group = year)]
+ord <- CO[year == "2024/25"][order(-abs(b)), row]
+CO[, row := factor(row, ord)]; setorder(CO, row)
+ci_plot(CO[, .(row = as.character(row), b, se, group)], "% more absence per standard deviation")
+```
+
+The model, for school $i$ in year $t$:
+
+$$\log(y_{it} + 0.1) = x_{it}'\beta_t + u_{\text{region}(i),t} + v_{\text{LA}(i),t} + e_{it},\qquad \hat y_{it} = \exp\!\left(x_{it}'\hat\beta_t + \hat u_{\text{region}(i),t}\right)\bar s_t - 0.1$$
+
+and the split compares the mean of $\hat y$ for each pairing of intakes
+$x_{i,t}$ and fitted models $\hat\beta_{t}$, $\bar s_t$:
+$\bar{\hat y}(x_{t}, \hat\beta_{2018/19}) - \bar{\hat y}(x_{2018/19}, \hat\beta_{2018/19})$
+is the change in intakes at 2018/19's relationships.
+
+```r
+m_t <- lmer(log(overall + 0.1) ~ fsm + sen_sup + ehcp + semh + ... + sixth + mat + place + (1 | region / la),
+            data = Z[year == t])                                # R/65, one fit a year
+mean(pred(m_1819, Z[year == "2024/25"], smear_1819))            # 2024/25 intakes, 2018/19 relationships
+```
+
+- **Intakes did change, but most of the rise is the same intakes missing
+  more school.** Over the same `r format(dy("2024/25", "schools"), big.mark = ",")`
+  schools, expected absence rose from `r f1(dy("2024/25", "model0"))`% in
+  2018/19 to `r f1(dy("2024/25", "model1"))`% in 2024/25. With the model's
+  own disadvantage measure (current free school meals), the change in
+  intakes accounts for `r f2(dy("2024/25", "intake_at_old"))` to
+  `r f2(dy("2024/25", "intake_at_new"))` points of that
+  (`r shr(dy("2024/25", "intake_at_old"), "2024/25")` to
+  `r shr(dy("2024/25", "intake_at_new"), "2024/25")`), and at the 2022/23
+  peak less (`r shr(dy("2022/23", "intake_at_old"), "2022/23")` to
+  `r shr(dy("2022/23", "intake_at_new"), "2022/23")`).
+- **Almost all of the intake part is current free school meals,** which rose
+  by `r f1(TM[term == "fsm", change])` points; the growth in SEMH need and
+  mobility adds a little, and rising prior attainment takes a little away.
+  But whole-school FSM6, pupils eligible at any time in six years, barely
+  moved (`r f1(d6("2024/25", "fsm6_0"))`% to `r f1(d6("2024/25", "fsm6_1"))`%).
+  Current eligibility rose because Universal Credit's transitional protection,
+  from April 2018, keeps pupils eligible once they qualify. Measured by
+  FSM6, the change in intakes accounts for
+  `r f2(d6("2024/25", "intake_at_old"))` to `r f2(d6("2024/25", "intake_at_new"))`
+  points: none of the rise.
+- **A school's own change says the same.** Within the same school, the change
+  in its own intake (current FSM) goes with
+  `r pc0(WY[to == "2024/25", share_intake])` of its rise from 2018/19; a
+  school whose intake did not change still rose by
+  `r sprintf("%.0f%%", 100 * (exp(WY[to == "2024/25", common]) - 1))`.
+- **What changed is the level, by much the same proportion for every
+  intake.** In proportional terms the gradients barely moved (a standard
+  deviation more free school meals:
+  `r sprintf("+%.0f%%", AY$coefs[year == "2018/19" & term == "fsm", pct])` absence in 2018/19,
+  `r sprintf("+%.0f%%", AY$coefs[year == "2024/25" & term == "fsm", pct])` in 2024/25;
+  White British and SEMH need a little steeper), so the same intakes miss
+  about half as much school again. On a higher base the same proportions
+  mean wider gaps in points, so poorer schools' absence rose most in points,
+  and intake explains a little more of the difference between schools
+  (`r pc0(r2y[year == "2018/19", r2])` in 2018/19, `r pc0(r2y[year == "2024/25", r2])` in 2024/25).
+  The rise was largest in unauthorised absence other than holidays
+  (`r sprintf("+%.1f", rsn("Other unauthorised"))` points, autumn and spring)
+  and illness (`r sprintf("+%.1f", rsn("Illness"))`), and other authorised
+  absence (`r sprintf("+%.1f", rsn("Other authorised"))`), with persistent
+  absence up from `r f1(tv(201819L, "persistent"))`% to `r f1(tv(202425L, "persistent"))`% of pupils
+  and severe absence from `r f1(tv(201819L, "severe"))`% to `r f1(tv(202425L, "severe"))`%.
+- **So, back to before the pandemic?** Today's intakes under 2018/19's
+  relationships would give `r f1(d6("2024/25", "cf_new_intake_old_relations"))`%
+  (FSM6) to `r f1(dy("2024/25", "cf_new_intake_old_relations"))`% (current FSM),
+  against `r f1(dy("2024/25", "model1"))`% now. Changing intakes cannot carry
+  much of the blame and will not hold absence up much if behaviour returns;
+  getting back means reversing the change in behaviour, a fall of
+  `r sprintf("%.0f%%", 100 * (1 - dy("2024/25", "cf_new_intake_old_relations") / dy("2024/25", "model1")))`
+  to `r sprintf("%.0f%%", 100 * (1 - d6("2024/25", "cf_new_intake_old_relations") / dy("2024/25", "model1")))`,
+  and the change came everywhere at once.
+
 ::: {.callout-important}
 ## An answer, of sorts
 - **The rise is mostly a national shift, not something individual schools
@@ -700,6 +832,12 @@ lm(dlog ~ r_pre + fsm + sen_sup + ehcp + semh + ..., data = ab)   # R/63, HC1 st
   group, every region; intake explains more of absence than before; and it
   is about five times what separates a typical school from the best quarter
   of schools with the same intake.
+- **It is not mainly that intakes got harder.** Fitting the model to each
+  year on that year's own intake, the change in intakes accounts for at most
+  a quarter of the rise, and none of it once disadvantage is measured by
+  FSM6 rather than by current free school meals, whose growth is largely a
+  change in eligibility rules. The same kinds of pupil miss much more
+  school, and poorer pupils' absence rose most.
 - **What the data cannot separate** is a change in society from a change
   across the whole school system (how every school records, follows up or
   tolerates absence). Both would look the same here.
@@ -719,8 +857,12 @@ lm(dlog ~ r_pre + fsm + sen_sup + ehcp + semh + ..., data = ab)   # R/63, HC1 st
   2016/17 to 2025/26, on the same basis every year, schools followed
   through changes of URN (GIAS links). 2019/20 was not collected and
   2020/21 is left out.
-- **Intake:** January 2026 characteristics for every year, as in R/59.
-  Intake changes little within a school ([Absence over
+- **Intake:** each year's own characteristics (R/65): the January census and SEN
+  files for that year, the nearest year where a release is missing (2018/19
+  takes January 2020's ethnicity and SEN primary need, and 2021/22's KS2 and
+  mobility; 2016/17 and 2017/18 take 2018/19's), January 2026 for 2025/26.
+  An earlier version held every year at January 2026; the results barely
+  moved. Intake changes little within a school ([Absence over
   time](absence_change.qmd#sec-within)), but a school whose intake changed
   a lot will have its pre-pandemic standing measured with error, and that
   error is not removed by the noise correction.
@@ -730,7 +872,7 @@ lm(dlog ~ r_pre + fsm + sen_sup + ehcp + semh + ..., data = ab)   # R/63, HC1 st
   avoided it.
 - **Pupil groups:** full years 2018/19 and 2024/25 from DfE's absence by
   characteristics; shares weighted by possible sessions.
-- **Code:** `R/63_covid_shift_control.R`.
+- **Code:** `R/63_covid_shift_control.R`, with each year's intake from `R/65_absence_by_year.R`.
 :::
 
 ## The data: expected absence for every secondary, two ways {#sec-data}
@@ -911,7 +1053,9 @@ expectation is
 $$\hat y_{it} = \exp\left(x_i'\hat\beta_t + \hat u_{\text{region}(i),t}\right)\cdot \bar s_t - 0.1,$$
 
 where $\bar s_t$ is the mean of the exponentiated residuals (a smearing
-factor). The characteristics are those of January 2026 in every year.
+factor). The characteristics $x_i$ are each year's own (R/65): that year's
+January census and SEN files, the nearest year where a release is missing,
+and January 2026 for 2025/26.
 
 ```r
 lmer(log(overall + 0.1) ~ fsm + sen_sup + ehcp + semh + ... + (1 | region / la), data = dd)   # R/59
@@ -931,5 +1075,5 @@ published termly statistics.
 - DfE [*Similar schools model for attainment: overview*](https://www.gov.uk/government/publications/similar-schools-model-for-attainment/similar-schools-model-for-attainment-overview): the separate attainment model, which matches on KS2 prior attainment and stability.
 - DfE, [*Pupil attendance in schools*](https://explore-education-statistics.service.gov.uk/find-statistics/pupil-attendance-in-schools) and its [methodology](https://explore-education-statistics.service.gov.uk/methodology/pupil-attendance-in-schools).
 - Reports of the Minister's letter on ABIEs: [SecEd](https://www.sec-ed.co.uk/content/news/schools-ai-powered-student-attendance-targets-absence); [Tes](https://www.tes.com/magazine/news/general/dfe-sets-ai-attendance-targets-for-schools); [Browne Jacobson](https://www.brownejacobson.com/insights/school-attendance-targets-2026-what-your-abie-means); [NGA](https://www.nga.org.uk/knowledge-centre/improving-school-attendance/).
-- Data: DfE *Pupil absence in schools in England* (school level, 2021/22 to 2024/25; autumn and spring 2025/26); *Schools, pupils and their characteristics* and *Special educational needs in England*, January 2026; consistent financial reporting and academies accounts return, 2024-25; Get Information about Schools; English Indices of Deprivation 2019 (IDACI).
-- Ours: `R/08_absence_causes.R` (the absence models), `R/09_absence_change.R` (the panel over time), `R/59_abie_benchmark.R` (this page), `R/61_abie_fairness.R` (the fairness tests), `R/62_attendance_benchmarks.R` (the [open dataset](#sec-data)), `R/63_covid_shift_control.R` (before the pandemic and within reach).
+- Data: DfE *Pupil absence in schools in England* (school level, 2018/19 and 2021/22 to 2024/25; autumn and spring 2025/26); *Schools, pupils and their characteristics* and *Special educational needs in England*, January 2020 to January 2026; the January 2019 school census (performance tables); consistent financial reporting and academies accounts return, 2024-25; Get Information about Schools; English Indices of Deprivation 2019 (IDACI).
+- Ours: `R/08_absence_causes.R` (the absence models), `R/09_absence_change.R` (the panel over time), `R/59_abie_benchmark.R` (this page), `R/65_absence_by_year.R` (the model fitted to each year on its own intake), `R/61_abie_fairness.R` (the fairness tests), `R/62_attendance_benchmarks.R` (the [open dataset](#sec-data)), `R/63_covid_shift_control.R` (before the pandemic and within reach).
