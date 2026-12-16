@@ -76,6 +76,10 @@ short <- function(x) sub(" School and Sixth Form Centre| Catholic School| Commun
   ([see below](#sec-rise)). The same intakes miss about half as much school
   again as before the pandemic, and absence rose about as much where few
   parents can work from home as where many can ([working from home](#sec-wfh)).
+- **The rise did not stall grade inflation; grading did, a decade earlier**
+  ([see below](#sec-attainment)). Real performance in English and maths
+  has changed little since 2019, but where absence rose more, progress fell
+  more, and disadvantaged pupils, whose absence rose most, fell behind.
 - **Every figure is in an open dataset** ([download](#sec-data)): for every
   secondary and all seven kinds of absence, what it recorded, what our model
   expects and our target, and the rebuilt DfE-style median and target, with
@@ -1035,6 +1039,202 @@ ggplot(LS, aes(res, rise, colour = group)) + geom_point(aes(size = enr), alpha =
   can, and most strongly for the pupils whose parents are least likely to,
   so working from home is unlikely to be more than a small part of it.
 
+### Did the rise in absence cost attainment? {#sec-attainment}
+
+```{r att-setup}
+#| include: false
+AA <- readRDS(here::here("data", "absence_attainment.rds"))
+yr <- function(y) as.integer(substr(y, 1, 4)) + 1L                     # 201819 -> 2019 (the summer of the exams)
+AN <- as.data.table(AA$abs_nat); GR <- as.data.table(AA$grades); GP <- as.data.table(AA$gap)
+KN <- as.data.table(AA$ks4_nat); AG <- as.data.table(AA$abs_grp_nat); NR <- as.data.table(AA$nrt)
+LF <- as.data.table(AA$la_fit); SF <- as.data.table(AA$school); IM <- as.data.table(AA$implied)
+an <- function(y, w = "Overall absence") AN[year == y & what == w, pct]
+gr <- function(y, g = "9 to 4 / A* to C") GR[year == y & grade == g, pct]
+gp <- function(y) GP[year == y, gap]
+kn <- function(y, g, v) KN[year == y & group == g][[v]]
+ag <- function(y, g) AG[year == y & group == g, absence]
+im <- function(s) IM[source == s]
+wi_la <- LF[measure == "p8" & to == "202324" & model == "Within authority, disadvantaged against the rest"]
+wi_sc <- SF[model == "Within school, 2021/22 to 2023/24" & group == "All pupils"]
+dgap_abs <- (ag("202324", "Disadvantaged") - ag("201819", "Disadvantaged")) - (ag("202324", "Non-disadvantaged") - ag("201819", "Non-disadvantaged"))
+dgap_p8 <- (kn("202324", "Disadvantaged", "p8") - kn("201819", "Disadvantaged", "p8")) - (kn("202324", "Non-disadvantaged", "p8") - kn("201819", "Non-disadvantaged", "p8"))
+share_gap <- function(b) b * dgap_abs / dgap_p8
+cap_att <- sprintf("The estimates behind the chart, and what each would imply for the national rise in secondary absence from 2018/19 to 2023/24 (%s points): Attainment 8 is ten times Progress 8 (eight subjects, English and maths double-weighted). These are associations, not proof of cause.", f1(AA$d_abs))
+```
+
+Absence predicts attainment better than almost anything else we measure, so
+a rise of more than half should have cost attainment. Yet national GCSE
+results since 2023 look much like 2019's. And grade inflation had stalled
+since the early 2010s, around the time the reformed GCSEs came in. Could
+the two be connected?
+
+**National grades cannot show it, by design.** Since 2011 Ofqual has set
+GCSE grade boundaries by *comparable outcomes*: each year's national
+grades are tied to what the cohort achieved at KS2. That is what stopped
+grade inflation, rather than the end of coursework. The reformed 9 to 1
+GCSEs (English and maths in 2017, most others by 2019) were graded the same
+way, with grades 4 and 7 tied to the old C and A. So a national change in
+what pupils actually know, whether from absence or anything else, barely
+moves national grades. Teacher-assessed grades lifted results in 2020 and
+2021; 2022 was graded halfway back, and grading returned to the 2019
+standard in 2023.
+
+```{r fig-att-timeline}
+#| echo: false
+#| fig-height: 6.6
+#| fig-width: 9
+#| fig-cap: "Secondary absence, GCSE grades and the disadvantage gap, England, by the summer of each academic year. Absence: state-funded secondaries, full year (none comparable for 2019/20 and 2020/21). Grades: all GCSE entries, % at 9 to 4 (A* to C) and 9 to 7 (A* to A). Gap index: DfE's rank-based measure of the attainment gap between disadvantaged pupils and the rest in English and maths, unaffected by where grade boundaries are set (0 = no gap). Shaded: teacher-assessed grades (2020, 2021) and the halfway year (2022). Sources: DfE, Pupil absence in schools in England; Key stage 4 performance."
+#| fig-alt: "Three stacked line charts from 2007 to 2026. Absence falls from 7.9% in 2007 to about 5.2% by 2014, stays near 5.5% to 2019, jumps to about 9% from 2022 and eases to 8.4% in 2025. GCSE grades at 4/C and above stay between 69% and 73% throughout, apart from the teacher-assessed years 2020 and 2021 when they reached 80%. The gap index falls from 4.07 in 2011 to 3.66 in 2017, then rises to 3.94 in 2023 and eases to 3.82 in 2026."
+TL <- rbind(AN[what == "Overall absence" & year != "202021", .(x = yr(year), y = pct, series = "Overall absence (%)", panel = "Secondary absence (%)")],
+            GR[, .(x = yr(year), y = pct, series = fifelse(grepl("9 to 4", grade), "Grades 9-4 / A*-C", "Grades 9-7 / A*-A"), panel = "GCSE entries at or above (%)")],
+            GP[, .(x = yr(year), y = gap, series = "Gap index", panel = "Disadvantage gap index")])
+TL <- rbind(TL, data.table(x = c(2020L, 2021L), y = NA_real_, series = "Overall absence (%)", panel = "Secondary absence (%)"))   # no comparable full years: break the line
+TL[, panel := factor(panel, c("Secondary absence (%)", "GCSE entries at or above (%)", "Disadvantage gap index"))]
+LB <- data.table(x = c(2011.2, 2017.2, 2023.2), panel = factor("GCSE entries at or above (%)", levels(TL$panel)),
+                 lab = c("Comparable outcomes", "9-1 GCSEs begin", "Back to 2019 standard"))
+ggplot(TL, aes(x, y, colour = series)) +
+  annotate("rect", xmin = 2019.5, xmax = 2022.5, ymin = -Inf, ymax = Inf, fill = PPURPLE, alpha = 0.7) +
+  geom_vline(xintercept = c(2011, 2017, 2023), colour = GREY, linetype = "dashed", linewidth = 0.35) +
+  geom_line(linewidth = 0.9) + geom_point(size = 1.6) +
+  geom_text(data = LB, aes(x, Inf, label = lab), inherit.aes = FALSE, hjust = 0, vjust = 1.4, size = 2.9, colour = GREY) +
+  facet_wrap(~panel, ncol = 1, scales = "free_y") +
+  scale_colour_manual(values = c("Overall absence (%)" = BLUE, "Grades 9-4 / A*-C" = DPURPLE, "Grades 9-7 / A*-A" = MPURPLE, "Gap index" = BPURPLE), name = NULL) +
+  scale_x_continuous(breaks = seq(2007, 2026, 2)) + labs(x = NULL, y = NULL) + theme_note(11) + theme(legend.position = "top")
+```
+
+- **The stall came first.** Grades at 4/C and above were
+  `r f1(gr("200910"))`% in 2010 and `r f1(gr("201819"))`% in 2019, while
+  secondary absence *fell* from `r f1(an("200910"))`% to
+  `r f1(an("201819"))`% (and from `r f1(an("200607"))`% in 2007). Grades have been `r f1(gr("202223"))`% to
+  `r f1(gr("202526"))`% since 2023, with absence at `r f1(an("202425"))`% to
+  `r f1(an("202223"))`%. Absence fell by a fifth and grades did not rise;
+  it rose by more than half and grades did not fall. Both are what
+  comparable outcomes does. The rise in absence did not stall grade
+  inflation: grading did, a decade earlier.
+
+**What pupils actually know: the National Reference Test.** Since 2017,
+Ofqual has had a sample of year 11 pupils (about 14,000 a year, in more than
+300 schools) sit the same English and maths test each February or March.
+It measures real change in performance, whatever the grade boundaries do.
+
+```{r fig-att-nrt}
+#| echo: false
+#| fig-height: 3.6
+#| fig-width: 9
+#| fig-cap: "National Reference Test: year 11 pupils' estimated performance in English and maths, % at or above the grade 4, 5 and 7 standard, 2017 to 2026, with the 95% interval for grade 4. Source: NFER for Ofqual, National Reference Test results digest 2026."
+#| fig-alt: "Two line charts. English: grade 4 and above falls from about 70% in 2017 and 2018 to 66% in 2019 and stays between 65% and 68% after; grades 5 and 7 roughly flat. Maths: grade 4 and above is about 73% in 2018 and 2019, 70% to 72% from 2021; grade 7 dips in 2023 then rises to 24% in 2026."
+NL <- rbind(NR[, .(year, subject = "English", g4 = eng4, g5 = eng5, g7 = eng7, lo = eng4_lo, hi = eng4_hi)],
+            NR[, .(year, subject = "Maths", g4 = mat4, g5 = mat5, g7 = mat7, lo = mat4_lo, hi = mat4_hi)])
+NLL <- melt(NL, id.vars = c("year", "subject", "lo", "hi"), variable.name = "grade")
+NLL[, grade := factor(grade, c("g4", "g5", "g7"), c("Grade 4 and above", "Grade 5 and above", "Grade 7 and above"))]
+ggplot(NLL, aes(year, value, colour = grade)) +
+  geom_ribbon(data = NL, aes(year, ymin = lo, ymax = hi), inherit.aes = FALSE, fill = LIGHT, alpha = 0.6) +
+  geom_line(linewidth = 0.9) + geom_point(size = 1.6) + facet_wrap(~subject) +
+  scale_colour_manual(values = c(DPURPLE, BPURPLE, MPURPLE), name = NULL) + scale_x_continuous(breaks = seq(2017, 2026, 1)) +
+  labs(x = NULL, y = "% at or above the standard") + theme_note(11) + theme(legend.position = "top", axis.text.x = element_text(size = 8))
+```
+
+- **No large fall in real performance since 2019.** In English the share
+  at grade 4 standard fell between 2018 and 2019
+  (`r f1(NR[year == 2018, eng4])`% to `r f1(NR[year == 2019, eng4])`%),
+  *before* the pandemic, and has stayed at `r f1(min(NR[year >= 2022, eng4]))`% to
+  `r f1(max(NR[year >= 2022, eng4]))`% since. In maths the share at grade 4
+  is `r f1(min(NR[year >= 2022, mat4]))`% to `r f1(max(NR[year >= 2022, mat4]))`%
+  since 2022, one to three points below 2019's `r f1(NR[year == 2019, mat4])`%,
+  while the share at grade 7 has risen. Ofqual compares with 2017, not 2019,
+  and has not adjusted grading for either subject.
+
+**Where absence rose more, did attainment fall more?** Because grading
+moves everyone together, the test is between places, schools and pupil
+groups. For local authorities, the change from 2018/19 in each group's
+Progress 8 (grades per subject above or below pupils with the same KS2
+results) against the change in the same group's absence; and within each
+authority, disadvantaged pupils against the rest, so that anything
+common to an authority cancels out. For schools, each school's Progress 8
+against its own absence in 2021/22, 2022/23 and 2023/24, comparing the
+school with itself. Progress 8 was not calculated for 2019/20 to 2020/21 or
+from 2024/25, because KS2 tests were not taken in 2020 and 2021.
+
+```{r fig-att-est}
+#| echo: false
+#| fig-height: 5.2
+#| fig-width: 9
+#| fig-cap: "Change in Progress 8 (grades per subject) with each percentage point more absence, with 95% intervals. Local authorities: the change from 2018/19 to 2023/24 in each group's Progress 8 on the change in the same group's secondary absence (full year), with region, weighted by pupils (HC1); within authority: disadvantaged against the rest, authority fixed effects, clustered by authority. Schools: Progress 8 on the school's absence (autumn and spring), 2021/22 to 2023/24, school and year fixed effects, clustered by school; and across schools in 2023/24 with disadvantage and EAL. Filled dots: different from zero."
+#| fig-alt: "Dot-and-interval chart. Every estimate is below zero. Within a school, a point more absence goes with about 0.04 grades per subject less progress; within an authority, disadvantaged against the rest, about 0.03; across authorities 0.05 to 0.10; across schools in one year, 0.10 to 0.14."
+ES <- rbind(LF[measure == "p8" & to == "202324", .(row = fifelse(model == "Within authority, disadvantaged against the rest", "Local authorities: within authority, disadvantaged against the rest", "Local authorities: change since 2018/19, by group"),
+                                                   group = fifelse(model %in% c("All pupils", "Disadvantaged", "Non-disadvantaged"), model, "All pupils"), b, se)],
+            SF[, .(row = fifelse(grepl("Within school", model), "Schools: the same school, 2021/22 to 2023/24", "Schools: across schools in 2023/24 (with disadvantage and EAL)"), group, b, se)])
+ES[row == "Local authorities: within authority, disadvantaged against the rest", group := "All pupils"]
+ci_plot(ES, "Change in Progress 8 per percentage point more absence (grades per subject)", wrap = 36)
+```
+
+```{r tbl-att-est}
+#| echo: false
+#| tbl-cap: !expr cap_att
+TE <- rbind(LF[measure == "p8" & to == "202324", .(Comparison = fifelse(grepl("Within", model), "Local authorities, within authority", "Local authorities, change since 2018/19"),
+                                                   Pupils = fifelse(grepl("Within", model), "Disadvantaged against the rest", model), Units = las, b, lo, hi)],
+            SF[, .(Comparison = fifelse(grepl("Within", model), "Schools, the same school over three years", "Schools, across schools in 2023/24"), Pupils = group, Units = schools, b, lo, hi)])
+kable(TE[, .(Comparison, Pupils, `Authorities or schools` = format(Units, big.mark = ","),
+             `Progress 8 per point of absence` = sprintf("%.3f (%.3f to %.3f)", b, lo, hi),
+             `Implied change in Attainment 8 from the national rise` = sprintf("%.1f (%.1f to %.1f)", 10 * b * AA$d_abs, 10 * lo * AA$d_abs, 10 * hi * AA$d_abs))], align = "llrrr")
+```
+
+For local authority $a$, pupil group $g$ (disadvantaged or not):
+
+$$\Delta P8_{ag} = \beta\, \Delta \text{absence}_{ag} + \alpha_a + \gamma_g + e_{ag},$$
+
+and for school $s$ in year $t$: $P8_{st} = \beta\,\text{absence}_{st} + \alpha_s + \tau_t + e_{st}$.
+
+```r
+lm(dy ~ dabs + group + la_name, data = LA2, weights = pupils)            # R/67, within authority
+lm(p8 ~ absence + factor(URN) + factor(tp), data = P)                     # R/67, within school
+sandwich::vcovCL(fit, cluster = ~ URN, type = "HC1")
+```
+
+- **Yes, where absence rose more, progress fell more.** Within the same
+  school, a point more absence goes with
+  `r sprintf("%.3f", -wi_sc$b)` grades per subject less progress; within the
+  same authority, where disadvantaged pupils' absence rose more than other
+  pupils', their progress fell by `r sprintf("%.3f", -wi_la$b)` per point more.
+  Comparisons between schools in one year give two to three times as much,
+  but those carry everything else that differs between schools.
+- **The national rise would imply a modest real fall, hidden by grading.**
+  The rise in secondary absence of `r f1(AA$d_abs)` points from 2018/19 to
+  2023/24, at the within-school and within-authority rates, implies
+  `r f1(-im("Within school, 2021/22 to 2023/24")$a8)` and
+  `r f1(-im("Within authority, disadvantaged against the rest")$a8)` fewer
+  Attainment 8 points: about a tenth of a grade in each subject. With about
+  a fifth of English and maths entries at grade 4, that is about two points
+  fewer pupils at the grade 4 standard. Maths in the
+  National Reference Test is about that much below 2019; English is not. A
+  small real fall, mostly in maths and at the lower grades, is consistent
+  with the evidence. A large one is not.
+- **It fell on disadvantaged pupils.** Their absence rose by
+  `r f1(ag("202324", "Disadvantaged") - ag("201819", "Disadvantaged"))` points
+  to 2023/24 (`r f1(ag("201819", "Disadvantaged"))`% to `r f1(ag("202324", "Disadvantaged"))`%),
+  other pupils' by `r f1(ag("202324", "Non-disadvantaged") - ag("201819", "Non-disadvantaged"))`
+  (`r f1(ag("201819", "Non-disadvantaged"))`% to `r f1(ag("202324", "Non-disadvantaged"))`%).
+  Disadvantaged pupils' Progress 8 fell from
+  `r sprintf("%.2f", kn("201819", "Disadvantaged", "p8"))` to
+  `r sprintf("%.2f", kn("202324", "Disadvantaged", "p8"))` and their
+  Attainment 8 from `r f1(kn("201819", "Disadvantaged", "a8"))` to
+  `r f1(kn("202324", "Disadvantaged", "a8"))`. Other pupils' held
+  (`r sprintf("%+.2f", kn("201819", "Non-disadvantaged", "p8"))` to
+  `r sprintf("%+.2f", kn("202324", "Non-disadvantaged", "p8"))`;
+  `r f1(kn("201819", "Non-disadvantaged", "a8"))` to `r f1(kn("202324", "Non-disadvantaged", "a8"))`).
+  At the within-authority rate, their larger rise in absence accounts for
+  about `r pc0(share_gap(wi_la$b))` of the widening in the progress gap
+  (`r pc0(share_gap(wi_la$hi))` to `r if (share_gap(wi_la$lo) >= 1) "all of it" else pc0(share_gap(wi_la$lo))`). The
+  disadvantage gap index, which grading cannot move, rose from
+  `r f2(gp("201819"))` in 2019 to `r f2(gp("202223"))` in 2023, undoing a
+  decade of narrowing. It eased to `r f2(gp("202526"))` (provisional) in
+  2026 as absence fell back.
+- **Caveats.** These are associations. Pupils who are struggling or
+  disengaged both miss school and do worse, so some of the link runs the
+  other way. The absence is the whole school's (years 7 to 11), not only
+  the exam year group's. The 2023 return to 2019 grading also protected
+  pupils whose performance was a little weaker.
+
 ::: {.callout-important}
 ## An answer, of sorts
 - **The rise is mostly a national shift, not something individual schools
@@ -1046,6 +1246,12 @@ ggplot(LS, aes(res, rise, colour = group)) + geom_point(aes(size = enr), alpha =
   much where few parents can work from home as where many can, and most for
   the pupils whose parents are least likely to; at most a small part of the
   rise follows working from home ([above](#sec-wfh)).
+- **The stall in grade inflation is not the rise in absence.** Grading has
+  held national results steady since about 2011, whatever absence did. The
+  real cost of the rise looks modest nationally (about a tenth of a grade
+  per subject, mostly in maths), but it fell on disadvantaged pupils,
+  and it accounts for much of the widening of their gap
+  ([above](#sec-attainment)).
 - **It is not mainly that intakes got harder.** Fitting the model to each
   year on that year's own intake, the change in intakes accounts for at most
   a quarter of the rise, and none of it once disadvantage is measured by
@@ -1092,7 +1298,11 @@ ggplot(LS, aes(res, rise, colour = group)) + geom_point(aes(size = enr), alpha =
   only just ended; Google's measure is for whole local authorities and for
   phone users who allow location history, and ends in October 2022.
 - **Code:** `R/63_covid_shift_control.R`, with each year's intake from `R/65_absence_by_year.R`.
-- **Code:** `R/66_working_from_home.R` (working from home).
+- **Attainment:** comparisons between places, groups and years are
+  associations; Progress 8 is relative to the national average each year,
+  so it cannot show a national change, which is why the National Reference
+  Test is used for that.
+- **Code:** `R/66_working_from_home.R` (working from home); `R/67_absence_attainment.R` (absence and attainment).
 :::
 
 ## The data: expected absence for every secondary, two ways {#sec-data}
@@ -1297,4 +1507,5 @@ published termly statistics.
 - Reports of the Minister's letter on ABIEs: [SecEd](https://www.sec-ed.co.uk/content/news/schools-ai-powered-student-attendance-targets-absence); [Tes](https://www.tes.com/magazine/news/general/dfe-sets-ai-attendance-targets-for-schools); [Browne Jacobson](https://www.brownejacobson.com/insights/school-attendance-targets-2026-what-your-abie-means); [NGA](https://www.nga.org.uk/knowledge-centre/improving-school-attendance/).
 - Data: DfE *Pupil absence in schools in England* (school level, 2018/19 and 2021/22 to 2024/25; autumn and spring 2025/26); *Schools, pupils and their characteristics* and *Special educational needs in England*, January 2020 to January 2026; the January 2019 school census (performance tables); consistent financial reporting and academies accounts return, 2024-25; Get Information about Schools; English Indices of Deprivation 2019 (IDACI).
 - Working from home: ONS (2022) [*Homeworking in the UK - regional patterns: 2019 to 2022*](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/employmentandemployeetypes/datasets/homeworkingintheukregionalpatterns), Labour Force Survey, worksheet 4 (occupation); Census 2021 [TS063 occupation](https://www.nomisweb.co.uk/sources/census_2021_bulk), output areas (nomis); Google [COVID-19 Community Mobility Reports](https://www.google.com/covid19/mobility/), 2022 GB file (final release 15 October 2022); DfE *Pupil absence in schools in England*, absence by pupil characteristics, local authorities, 2018/19 and 2024/25. Other studies: Nesta (2023) [*School attendance: analysing causes and impact in pursuit of solutions*](https://www.nesta.org.uk/report/school-attendance-analysing-causes-and-impact-in-pursuit-of-solutions/what-is-driving-increased-absences/); Clifton-Sprigg and James (2024), [Friday absence](https://bera-journals.onlinelibrary.wiley.com/doi/full/10.1002/berj.4066), *British Educational Research Journal* ([summary](https://www.bath.ac.uk/announcements/study-reveals-lower-school-attendance-on-fridays-in-england/)).
-- Ours: `R/08_absence_causes.R` (the absence models), `R/09_absence_change.R` (the panel over time), `R/59_abie_benchmark.R` (this page), `R/65_absence_by_year.R` (the model fitted to each year on its own intake), `R/61_abie_fairness.R` (the fairness tests), `R/62_attendance_benchmarks.R` (the [open dataset](#sec-data)), `R/63_covid_shift_control.R` (before the pandemic and within reach), `R/66_working_from_home.R` (working from home).
+- Attainment: DfE [*Key stage 4 performance*](https://explore-education-statistics.service.gov.uk/find-statistics/key-stage-4-performance) (all state-funded pupil characteristics and geography data, 2018/19 to 2025/26; subject time series, 2009/10 to 2025/26; disadvantage gap index, 2010/11 to 2025/26); DfE *Pupil absence in schools in England* (absence sessions by reason, national, 2006/07 to 2024/25); NFER for Ofqual, [*National Reference Test results digest 2026*](https://www.gov.uk/government/publications/the-national-reference-test-in-2026/national-reference-test-results-digest-2026-accessible) and Ofqual's [*NRT annual statement 2025*](https://www.gov.uk/government/publications/the-national-reference-test-in-2025/national-reference-test-annual-statement-2025).
+- Ours: `R/08_absence_causes.R` (the absence models), `R/09_absence_change.R` (the panel over time), `R/59_abie_benchmark.R` (this page), `R/65_absence_by_year.R` (the model fitted to each year on its own intake), `R/61_abie_fairness.R` (the fairness tests), `R/62_attendance_benchmarks.R` (the [open dataset](#sec-data)), `R/63_covid_shift_control.R` (before the pandemic and within reach), `R/66_working_from_home.R` (working from home), `R/67_absence_attainment.R` (absence and attainment).
