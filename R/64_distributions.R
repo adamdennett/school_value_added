@@ -47,7 +47,41 @@ VARS <- tribble(
   "sen_ehcp", "Education, health and care plans (%)", "input", "%", 1,
   "mobile", "Pupil mobility (%)", "input", "%", 1)
 
-saveRDS(list(d = out, vars = VARS, built = Sys.Date()), here::here("data", "distributions.rds"))
+# ---- 2018/19, the last year before the pandemic: absence only ----------------------------------
+# Recorded: full-year overall absence from DfE's school-level file (the same file and basis as the
+# model input), for state-funded secondaries that are the same school as one in the sample above,
+# followed through changes of URN with R/09's GIAS successor chains.
+# Modelled: R/59's yearly model fitted to 2018/19 absence. As in R/59 every year uses the January
+# 2026 characteristics, so for 2018/19 it says what today's intake would have predicted then.
+suppressPackageStartupMessages({ library(data.table); library(lme4) })
+num <- function(x) suppressWarnings(as.numeric(x))
+X <- readRDS(here::here("data", "absence_change.rds"))
+chain <- unique(as.data.table(X$series)[, .(URN, cid)])
+now <- as.data.table(X$now)[, .(cid, URN_now)]
+raw <- fread(here::here("data", "cache", "absence_api_raw.csv"), colClasses = "character",
+             select = c("time_period", "geographic_level", "education_phase", "school_urn", "sess_overall_percent"))
+a19 <- raw[time_period == "201819" & geographic_level == "School" & education_phase == "State-funded secondary",
+           .(URN = as.integer(school_urn), absence = num(sess_overall_percent))][!is.na(absence) & absence > 0]
+a19 <- merge(a19, chain, by = "URN")
+samp <- unique(merge(as.data.table(out)[, .(URN, region = as.character(region))], chain, by = "URN")[, .(cid, region)], by = "cid")
+a19 <- merge(a19, samp, by = "cid")
+a19 <- a19[order(cid, -absence)][!duplicated(cid)]          # a school seen under two URNs in one year: keep one
+a19 <- merge(a19, now, by = "cid", all.x = TRUE)
+
+AC <- readRDS(here::here("data", "absence_causes.rds"))
+D <- as.data.table(readRDS(here::here("data", "absence_school_frame.rds")))
+CONT <- AC$cont; FACT <- AC$fact
+Z <- copy(D)[, (names(CONT)) := lapply(.SD, function(x) (x - mean(x)) / sd(x)), .SDcols = names(CONT)]
+dd <- merge(Z[, !c("overall")], a19[!is.na(URN_now), .(URN = URN_now, overall = absence)], by = "URN")
+dd[, .y := log(overall + 0.1)]
+m19 <- lmer(as.formula(paste(".y ~", paste(c(names(CONT), names(FACT)), collapse = " + "), "+ (1 | region / la)")),
+            data = dd, REML = TRUE, control = CTRL)
+lp <- predict(m19, re.form = ~ (1 | region))
+mod19 <- data.table(URN_now = dd$URN, absence_model = exp(lp) * mean(exp(dd$.y - lp)) - 0.1)
+pre <- merge(a19, mod19, by = "URN_now", all.x = TRUE)[, .(URN = cid, year = "2018-19", region, absence, absence_model)] |> as_tibble()
+message("2018/19: ", nrow(pre), " schools with recorded absence, ", sum(!is.na(pre$absence_model)), " modelled")
+
+saveRDS(list(d = out, pre = pre, vars = VARS, built = Sys.Date()), here::here("data", "distributions.rds"))
 message(nrow(out), " school-years; ", n_distinct(out$URN), " schools")
 print(out |> group_by(year) |> summarise(n = n(), va = mean(va_all, na.rm = TRUE), att8 = mean(att8_all), abs = mean(absence),
                                          abs_m = mean(absence_model, na.rm = TRUE), n_abs_m = sum(!is.na(absence_model))))

@@ -418,11 +418,11 @@ long3 <- function(prefix) {
     filter(!is.na(v)) |> mutate(group = factor(GRP3[group], GRP3), year = factor(YL(as.character(year))), region = factor(region, REG))
 }
 summ <- function(x, dp = 1) sprintf(paste0("%.", dp, "f (%.", dp, "f)"), mean(x, na.rm = TRUE), sd(x, na.rm = TRUE))
-dist_table <- function(cols, labels, by, dp = 1) {
-  dd <- DD |> mutate(year = YL(as.character(year)))
+dist_table <- function(cols, labels, by, dp = 1, data = DD, all = "England, all years") {
+  dd <- data |> mutate(year = YL(as.character(year)))
   dd |> group_by(.data[[by]]) |>
     summarise(across(all_of(cols), ~ summ(.x, dp)), n = n(), .groups = "drop") |>
-    bind_rows(dd |> summarise(across(all_of(cols), ~ summ(.x, dp)), n = n()) |> mutate("{by}" := "England, all years")) |>
+    bind_rows(dd |> summarise(across(all_of(cols), ~ summ(.x, dp)), n = n()) |> mutate("{by}" := all)) |>
     mutate(n = format(n, big.mark = ",")) |>
     rename(!!!setNames(c(by, cols, "n"), c(ifelse(by == "year", "Year", "Region"), labels, "School-years"))) |> kt(align = paste0("l", strrep("r", length(cols) + 1)))
 }
@@ -519,40 +519,75 @@ characteristics, so it is available for the
 `r format(sum(!is.na(DD$absence_model)), big.mark = ",")` school-years
 whose school is in that model. Both are for all pupils.
 
+2018/19, the last full year before the pandemic, is added for comparison
+(there is no value added for it: the model starts in 2021/22). Its
+recorded absence comes from the same DfE school-level file, for the
+`r format(nrow(DS$pre), big.mark = ",")` schools that are the same school as
+one in the sample, followed through changes of URN (academy conversion, a
+change of trust) with GIAS's successor links as in R/09. Its modelled
+absence is the same model fitted to 2018/19 absence
+(`r format(sum(!is.na(DS$pre$absence_model)), big.mark = ",")` schools).
+Like every year, it uses the January 2026 characteristics, so it shows
+what today's intakes would have predicted then.
+
+```{r dist-abs-prep}
+#| include: false
+YRS <- c("2018/19", YL(levels(DD$year)))
+DA <- bind_rows(DS$pre |> mutate(year = "2018-19"), DD |> mutate(year = as.character(year)) |> select(URN, year, region, absence, absence_model)) |>
+  mutate(period = factor(ifelse(year == "2018-19", "2018/19, before the pandemic", "2021/22 to 2024/25"),
+                         c("2018/19, before the pandemic", "2021/22 to 2024/25")),
+         region = factor(as.character(region), REG))
+AL <- DA |> mutate(year = factor(YL(year), YRS)) |>
+  tidyr::pivot_longer(c(absence, absence_model), names_to = "m", values_to = "v") |> filter(!is.na(v)) |>
+  mutate(m = factor(c(absence = "Recorded", absence_model = "Modelled from intake and region")[m], c("Recorded", "Modelled from intake and region")))
+ACOL <- c("Recorded" = DPURPLE, "Modelled from intake and region" = BLUE)
+YMAX <- quantile(AL$v, 0.998)
+pre_med <- AL |> filter(year == "2018/19") |> group_by(m) |> summarise(v = median(v))
+```
+
 ::: {.panel-tabset}
 ### By year
 
 ```{r fig-dist-abs-year}
-#| fig-cap: "Overall absence, each school-year, recorded and modelled from intake and region, by year (% of sessions, full year)."
-#| fig-alt: "Raincloud plots of recorded and modelled absence by year; both peaked in 2022/23 and fell by 2024/25; recorded absence has a long upper tail that the model does not."
+#| fig-cap: "Overall absence, each school-year, recorded and modelled from intake and region, by year (% of sessions, full year). 2018/19 is the last year before the pandemic; the dashed line marks its median, and the gap marks 2019/20 and 2020/21."
+#| fig-alt: "Raincloud plots of recorded and modelled absence in 2018/19 and 2021/22 to 2024/25. In 2018/19 the median school had about 5% absence; from 2021/22 it was about 8.5 to 9%, and the whole distribution moved up and spread out, with the modelled figure moving with it."
 #| fig-width: 10
-#| fig-height: 4.4
-AL <- DL |> select(URN, year, region, absence, absence_model) |>
-  tidyr::pivot_longer(c(absence, absence_model), names_to = "m", values_to = "v") |> filter(!is.na(v)) |>
-  mutate(m = factor(c(absence = "Recorded", absence_model = "Modelled from intake and region")[m], c("Recorded", "Modelled from intake and region")))
-ACOL <- c("Recorded" = DPURPLE, "Modelled from intake and region" = BLUE)
+#| fig-height: 4.6
 rain(AL, "year", "v", "m") + facet_wrap(~ m) +
+  geom_hline(data = pre_med, aes(yintercept = v), colour = GREY, linetype = "dashed", linewidth = 0.4) +
+  geom_vline(xintercept = 1.68, colour = GREY, linewidth = 0.3) +
   scale_fill_manual(values = ACOL, guide = "none") + scale_colour_manual(values = ACOL, guide = "none") +
-  coord_cartesian(ylim = c(0, quantile(AL$v, 0.998))) + labs(x = NULL, y = "Overall absence (%)") + theme_note(11)
+  coord_cartesian(ylim = c(0, YMAX)) + labs(x = NULL, y = "Overall absence (%)") + theme_note(11) +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
 ```
 
 ### By region
 
 ```{r fig-dist-abs-region}
-#| fig-cap: "Overall absence, each school-year 2021/22 to 2024/25, recorded and modelled from intake and region, by region (% of sessions, full year)."
-#| fig-alt: "Raincloud plots of recorded and modelled absence by region; London has the lowest of both."
+#| fig-cap: "Overall absence, recorded and modelled from intake and region, by region: 2018/19 (top) and each school-year 2021/22 to 2024/25 (bottom) (% of sessions, full year)."
+#| fig-alt: "Raincloud plots of recorded and modelled absence by region, before the pandemic and after. The median school rose by about 3 to 4 points in every region (63% in London, 66 to 75% elsewhere); London had the lowest absence in both periods."
 #| fig-width: 10
-#| fig-height: 6.5
-rain(AL, "region", "v", "m", horizontal = TRUE, dot = 0.25) + facet_wrap(~ m) +
+#| fig-height: 10.5
+rain(AL, "region", "v", "m", horizontal = TRUE, dot = 0.25) +
+  facet_grid(period ~ m) +
   scale_fill_manual(values = ACOL, guide = "none") + scale_colour_manual(values = ACOL, guide = "none") +
-  coord_cartesian(xlim = c(0, quantile(AL$v, 0.998))) + labs(y = NULL, x = "Overall absence (%)") + theme_note(11)
+  coord_cartesian(xlim = c(0, YMAX)) + labs(y = NULL, x = "Overall absence (%)") + theme_note(11)
 ```
 
 ### Table
 
 ```{r tbl-dist-abs}
-dist_table(c("absence", "absence_model"), c("Recorded", "Modelled"), "year", dp = 2)
-dist_table(c("absence", "absence_model"), c("Recorded", "Modelled"), "region", dp = 2)
+abs_row <- function(d) d |> summarise(Recorded = summ(absence, 2), Modelled = summ(absence_model, 2),
+                                      `Median recorded` = sprintf("%.2f", median(absence)), n = n(), .groups = "drop")
+bind_rows(DA |> group_by(Year = YL(year)) |> abs_row(),
+          DA |> filter(year != "2018-19") |> abs_row() |> mutate(Year = "2021/22 to 2024/25, pooled")) |>
+  mutate(n = format(n, big.mark = ",")) |> rename(`Schools (school-years)` = n) |> kt(align = "lrrrr")
+abs_reg <- function(p) DA |> filter(period == p) |> group_by(region = as.character(region)) |>
+  summarise(r = summ(absence, 2), m = summ(absence_model, 2), .groups = "drop")
+inner_join(abs_reg("2018/19, before the pandemic"), abs_reg("2021/22 to 2024/25"), by = "region", suffix = c("_pre", "_post")) |>
+  arrange(region) |>
+  transmute(Region = region, `Recorded, 2018/19` = r_pre, `Modelled, 2018/19` = m_pre,
+            `Recorded, 2021/22–2024/25` = r_post, `Modelled, 2021/22–2024/25` = m_post) |> kt(align = "lrrrr")
 ```
 :::
 
