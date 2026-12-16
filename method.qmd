@@ -384,6 +384,233 @@ spec_figure("boys")
 ```
 :::
 
+# The data, by year and region {#sec-distributions}
+
+```{r dist-setup}
+#| include: false
+set.seed(64)
+DS <- readRDS(here::here("data", "distributions.rds"))
+DD <- DS$d; DV <- DS$vars
+YL <- function(y) sub("-", "/", y)
+REG <- rev(levels(DD$region))
+GRP3 <- c(all = "All pupils", disadvantaged = "Disadvantaged", non_disadvantaged = "Non-disadvantaged")
+# A raincloud: a half-violin (the density), a box (median and quartiles) and a dot for every
+# school-year, jittered beside it. x is the category (year or region), v the value.
+rain <- function(df, cat, v, fill, horizontal = FALSE, dot = 0.35, adj = 0.7) {
+  df <- df[is.finite(df[[v]]), ]
+  df$.c <- df[[cat]]; df$.v <- df[[v]]; df$.f <- df[[fill]]
+  df$.p <- as.numeric(df$.c) - 0.2 + runif(nrow(df), -0.07, 0.07)
+  if (!horizontal) {
+    ggplot(df, aes(.c, .v, fill = .f, colour = .f)) +
+      geom_point(aes(x = .p), size = dot, alpha = 0.18, stroke = 0, shape = 16) +
+      ggdist::stat_halfeye(adjust = adj, normalize = "panels", width = 0.55, .width = 0, justification = -0.15, point_colour = NA, slab_alpha = 0.75, colour = NA) +
+      geom_boxplot(width = 0.1, outlier.shape = NA, fill = "white", colour = INK, linewidth = 0.35, alpha = 0.9) + scale_x_discrete()
+  } else {
+    ggplot(df, aes(.v, .c, fill = .f, colour = .f)) +
+      geom_point(aes(y = .p), size = dot, alpha = 0.18, stroke = 0, shape = 16) +
+      ggdist::stat_halfeye(adjust = adj, normalize = "panels", height = 0.6, .width = 0, justification = -0.15, point_colour = NA, slab_alpha = 0.75, colour = NA) +
+      geom_boxplot(width = 0.1, outlier.shape = NA, fill = "white", colour = INK, linewidth = 0.35, alpha = 0.9, orientation = "y") + scale_y_discrete()
+  }
+}
+long3 <- function(prefix) {
+  DD |> select(URN, year, region, any_of(paste0(prefix, "_", names(GRP3)))) |>
+    tidyr::pivot_longer(starts_with(prefix), names_to = "group", values_to = "v", names_prefix = paste0(prefix, "_")) |>
+    filter(!is.na(v)) |> mutate(group = factor(GRP3[group], GRP3), year = factor(YL(as.character(year))), region = factor(region, REG))
+}
+summ <- function(x, dp = 1) sprintf(paste0("%.", dp, "f (%.", dp, "f)"), mean(x, na.rm = TRUE), sd(x, na.rm = TRUE))
+dist_table <- function(cols, labels, by, dp = 1) {
+  dd <- DD |> mutate(year = YL(as.character(year)))
+  dd |> group_by(.data[[by]]) |>
+    summarise(across(all_of(cols), ~ summ(.x, dp)), n = n(), .groups = "drop") |>
+    bind_rows(dd |> summarise(across(all_of(cols), ~ summ(.x, dp)), n = n()) |> mutate("{by}" := "England, all years")) |>
+    mutate(n = format(n, big.mark = ",")) |>
+    rename(!!!setNames(c(by, cols, "n"), c(ifelse(by == "year", "Year", "Region"), labels, "School-years"))) |> kt(align = paste0("l", strrep("r", length(cols) + 1)))
+}
+DL <- DD |> mutate(year = factor(YL(as.character(year))), region = factor(region, REG))
+```
+
+The model's outcomes and inputs, school by school, for each of the four
+years and each of the nine regions. Each cloud shows the distribution as a
+half-violin (its density), a box (the median and the middle half) and a dot
+for every school-year beside it. The sample is the all-pupils model's
+`r format(nrow(DD), big.mark = ",")` school-years
+(`r format(n_distinct(DD$URN), big.mark = ",")` schools), with each pupil
+group's figures where that group's model has the school-year. Regions pool
+all four years, so a school appears up to four times. Tables give the mean
+and, in brackets, the standard deviation.
+
+## Value added v2.1
+
+::: {.panel-tabset}
+### By year
+
+```{r fig-dist-va-year}
+#| fig-cap: "Value added v2.1 against England, each school-year, by year and pupil group (Attainment 8 points)."
+#| fig-alt: "Raincloud plots of value added for all, disadvantaged and non-disadvantaged pupils in each year 2021/22 to 2024/25: each centred on zero, the disadvantaged spread widest."
+#| fig-width: 10
+#| fig-height: 4.6
+rain(long3("va"), "year", "v", "group") + geom_hline(yintercept = 0, colour = GREY, linewidth = 0.4) +
+  facet_wrap(~ group) + scale_fill_manual(values = GROUP_COL, guide = "none") + scale_colour_manual(values = GROUP_COL, guide = "none") +
+  labs(x = NULL, y = "Value added (Attainment 8 points)") + theme_note(11)
+```
+
+### By region
+
+```{r fig-dist-va-region}
+#| fig-cap: "Value added v2.1 against England, each school-year 2021/22 to 2024/25, by region and pupil group (Attainment 8 points)."
+#| fig-alt: "Raincloud plots of value added by region for three pupil groups; London stands out for disadvantaged pupils (median about +2 points); for all pupils the regions sit close to zero."
+#| fig-width: 10
+#| fig-height: 7
+rain(long3("va"), "region", "v", "group", horizontal = TRUE, dot = 0.25) + geom_vline(xintercept = 0, colour = GREY, linewidth = 0.4) +
+  facet_wrap(~ group) + scale_fill_manual(values = GROUP_COL, guide = "none") + scale_colour_manual(values = GROUP_COL, guide = "none") +
+  labs(y = NULL, x = "Value added (Attainment 8 points)") + theme_note(11)
+```
+
+### Table
+
+```{r tbl-dist-va}
+dist_table(c("va_all", "va_disadvantaged", "va_non_disadvantaged"), unname(GRP3), "year")
+dist_table(c("va_all", "va_disadvantaged", "va_non_disadvantaged"), unname(GRP3), "region")
+```
+:::
+
+## Attainment 8
+
+::: {.panel-tabset}
+### By year
+
+```{r fig-dist-att8-year}
+#| fig-cap: "Attainment 8, each school-year, by year and pupil group."
+#| fig-alt: "Raincloud plots of Attainment 8 for three pupil groups by year; scores fell from 2021/22 to 2022/23 and then held, with disadvantaged pupils about 12 points below non-disadvantaged pupils."
+#| fig-width: 10
+#| fig-height: 4.6
+rain(long3("att8"), "year", "v", "group") +
+  facet_wrap(~ group) + scale_fill_manual(values = GROUP_COL, guide = "none") + scale_colour_manual(values = GROUP_COL, guide = "none") +
+  labs(x = NULL, y = "Attainment 8") + theme_note(11)
+```
+
+### By region
+
+```{r fig-dist-att8-region}
+#| fig-cap: "Attainment 8, each school-year 2021/22 to 2024/25, by region and pupil group."
+#| fig-alt: "Raincloud plots of Attainment 8 by region for three pupil groups; London is highest, especially for disadvantaged pupils."
+#| fig-width: 10
+#| fig-height: 7
+rain(long3("att8"), "region", "v", "group", horizontal = TRUE, dot = 0.25) +
+  facet_wrap(~ group) + scale_fill_manual(values = GROUP_COL, guide = "none") + scale_colour_manual(values = GROUP_COL, guide = "none") +
+  labs(y = NULL, x = "Attainment 8") + theme_note(11)
+```
+
+### Table
+
+```{r tbl-dist-att8}
+dist_table(c("att8_all", "att8_disadvantaged", "att8_non_disadvantaged"), unname(GRP3), "year")
+dist_table(c("att8_all", "att8_disadvantaged", "att8_non_disadvantaged"), unname(GRP3), "region")
+```
+:::
+
+## Absence, recorded and modelled
+
+Recorded absence is the model's input: each school's overall absence for
+the full year. Modelled absence is what the [absence
+model](absence_causes.qmd) expects from the school's intake and region:
+R/08's specification refitted to each year (R/59), with January 2026
+characteristics, so it is available for the
+`r format(sum(!is.na(DD$absence_model)), big.mark = ",")` school-years
+whose school is in that model. Both are for all pupils.
+
+::: {.panel-tabset}
+### By year
+
+```{r fig-dist-abs-year}
+#| fig-cap: "Overall absence, each school-year, recorded and modelled from intake and region, by year (% of sessions, full year)."
+#| fig-alt: "Raincloud plots of recorded and modelled absence by year; both peaked in 2022/23 and fell by 2024/25; recorded absence has a long upper tail that the model does not."
+#| fig-width: 10
+#| fig-height: 4.4
+AL <- DL |> select(URN, year, region, absence, absence_model) |>
+  tidyr::pivot_longer(c(absence, absence_model), names_to = "m", values_to = "v") |> filter(!is.na(v)) |>
+  mutate(m = factor(c(absence = "Recorded", absence_model = "Modelled from intake and region")[m], c("Recorded", "Modelled from intake and region")))
+ACOL <- c("Recorded" = DPURPLE, "Modelled from intake and region" = BLUE)
+rain(AL, "year", "v", "m") + facet_wrap(~ m) +
+  scale_fill_manual(values = ACOL, guide = "none") + scale_colour_manual(values = ACOL, guide = "none") +
+  coord_cartesian(ylim = c(0, quantile(AL$v, 0.998))) + labs(x = NULL, y = "Overall absence (%)") + theme_note(11)
+```
+
+### By region
+
+```{r fig-dist-abs-region}
+#| fig-cap: "Overall absence, each school-year 2021/22 to 2024/25, recorded and modelled from intake and region, by region (% of sessions, full year)."
+#| fig-alt: "Raincloud plots of recorded and modelled absence by region; London has the lowest of both."
+#| fig-width: 10
+#| fig-height: 6.5
+rain(AL, "region", "v", "m", horizontal = TRUE, dot = 0.25) + facet_wrap(~ m) +
+  scale_fill_manual(values = ACOL, guide = "none") + scale_colour_manual(values = ACOL, guide = "none") +
+  coord_cartesian(xlim = c(0, quantile(AL$v, 0.998))) + labs(y = NULL, x = "Overall absence (%)") + theme_note(11)
+```
+
+### Table
+
+```{r tbl-dist-abs}
+dist_table(c("absence", "absence_model"), c("Recorded", "Modelled"), "year", dp = 2)
+dist_table(c("absence", "absence_model"), c("Recorded", "Modelled"), "region", dp = 2)
+```
+:::
+
+## The model's inputs
+
+The continuous terms of the value added model, on their natural scale
+(the model takes disadvantage and EAL as logs, and neighbourhood education
+standardised). They describe each school's whole intake, so there is one
+value a school-year for all three pupil groups.
+
+```{r dist-inputs-prep}
+#| include: false
+IV <- DV |> filter(kind == "input")
+IL <- DL |> select(URN, year, region, all_of(IV$var)) |>
+  tidyr::pivot_longer(all_of(IV$var), names_to = "var", values_to = "v") |> filter(!is.na(v)) |>
+  mutate(var = factor(IV$label[match(var, IV$var)], IV$label))
+# clip the far tail of the skewed shares so the clouds can be read; the tables keep every value
+IL <- IL |> group_by(var) |> mutate(cap = quantile(v, 0.995)) |> filter(v <= cap) |> ungroup()
+```
+
+::: {.panel-tabset}
+### By year
+
+```{r fig-dist-inputs-year}
+#| fig-cap: "The value added model's continuous inputs, each school-year, by year. The top 0.5% of each share is left out of the plot so the rest can be read; the tables keep every value."
+#| fig-alt: "Seven raincloud panels by year: disadvantage, KS2, EAL, neighbourhood education, SEN support, EHCP and mobility. Most are stable from year to year; KS2 prior attainment steps up after 2021/22 and SEN support and EHCP rise slightly."
+#| fig-width: 10
+#| fig-height: 8
+rain(IL, "year", "v", "var", dot = 0.25, adj = 1.3) + facet_wrap(~ var, scales = "free_y", ncol = 4, labeller = label_wrap_gen(28)) +
+  scale_fill_manual(values = rep(c(DPURPLE, BPURPLE, MPURPLE, BLUE), 2), guide = "none") +
+  scale_colour_manual(values = rep(c(DPURPLE, BPURPLE, MPURPLE, BLUE), 2), guide = "none") +
+  labs(x = NULL, y = NULL) + theme_note(10) + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+### By region
+
+```{r fig-dist-inputs-region}
+#| fig-cap: "The value added model's continuous inputs, each school-year 2021/22 to 2024/25, by region. The top 0.5% of each share is left out of the plot; the tables keep every value."
+#| fig-alt: "Seven raincloud panels by region. London stands out with the most EAL and the highest neighbourhood education, and with the North East the most disadvantage; the North East has the least EAL."
+#| fig-width: 10
+#| fig-height: 11
+rain(IL, "region", "v", "var", horizontal = TRUE, dot = 0.2, adj = 1.3) + facet_wrap(~ var, scales = "free_x", ncol = 3, labeller = label_wrap_gen(30)) +
+  scale_fill_manual(values = rep(c(DPURPLE, BPURPLE, MPURPLE, BLUE), 2), guide = "none") +
+  scale_colour_manual(values = rep(c(DPURPLE, BPURPLE, MPURPLE, BLUE), 2), guide = "none") +
+  labs(x = NULL, y = NULL) + theme_note(10)
+```
+
+### Table
+
+```{r tbl-dist-inputs}
+dist_table(IV$var, c("FSM6 %", "KS2 (centred)", "EAL %", "Neighbourhood L4+ %", "SEN support %", "EHCP %", "Mobility %"), "year")
+dist_table(IV$var, c("FSM6 %", "KS2 (centred)", "EAL %", "Neighbourhood L4+ %", "SEN support %", "EHCP %", "Mobility %"), "region")
+```
+:::
+
+Code: `R/64_distributions.R` builds the school-year table from the model's
+inputs (R/01), value added (R/02) and the yearly absence model (R/59).
+
 # Shrinkage, and what the four-year figure is {#sec-shrinkage}
 
 A school's headline figure is not the plain mean of its yearly value
