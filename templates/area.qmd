@@ -886,6 +886,174 @@ w |> filter(gain_all > 0) |> arrange(desc(gain_all)) |>
   kt(align = "lrrr")
 ```
 
+## Absence and the disadvantage gap in progress {#absence-attainment}
+
+```{r att-local-setup}
+#| include: false
+# Published figures only: DfE KS4 performance and pupil absence by local authority, and the school
+# panel of R/67 (school Progress 8 and absence, 2021/22 to 2023/24). Built by R/67_absence_attainment.R.
+AT <- readRDS(here::here("data", "absence_attainment.rds"))
+OWN_LA <- switch(TIER, region = SUSSEX_LAS, la = NAME, district = PARENT)
+LA_SHOW <- c(OWN_LA, setdiff(SUSSEX_LAS, OWN_LA))
+sy <- function(y) as.integer(substr(y, 1, 4)) + 1L
+att_g <- AT$la_gap |> filter(to == "202324")
+att_n <- AT$nat_gap |> filter(to == "202324")
+gl_ <- function(la) att_g |> filter(la_name == la)
+n_las_ <- att_g$n_las[1]; sd_res <- att_g$sd_resid[1]
+b_wa <- AT$la_fit |> filter(measure == "p8", to == "202324", grepl("^Within", model))
+s2 <- function(x) sprintf("%+.2f", x)
+# whether the gap widened by more or less than the area's widening absence gap predicts
+verdict <- function(o, p, plo, phi) if (o < phi) "more than the rise in absence would predict" else if (o > plo) "less than the rise in absence would predict" else
+  if (o < p) "a little more than the rise in absence would predict, within the range of the prediction" else "a little less than the rise in absence would predict, within the range of the prediction"
+vkey <- function(o, plo, phi) if (o < phi) "more" else if (o > plo) "less" else "within"
+la_bullet <- function(la) { g <- gl_(la)
+  sprintf(paste0("- **%s.** Disadvantaged pupils' absence rose from %.1f%% to %.1f%% (%+.1f points), other pupils' from %.1f%% to %.1f%% (%+.1f): ",
+    "the absence gap widened by %.1f points, %s England's %.1f (ranked %s of %d authorities, 1st widening most). Disadvantaged pupils' Progress 8 went from %s to %s, ",
+    "other pupils' from %s to %s, so the progress gap %s by %.2f grades per subject. At the national rate the absence alone would ",
+    "widen it by %.2f (%.2f to %.2f): the gap %s %s (ranked %s of %d, where 1st is the gap widening furthest beyond what its absence predicts)."),
+    la, g$absence_dis_0, g$absence_dis_1, g$dabs_dis, g$absence_non_0, g$absence_non_1, g$dabs_non,
+    g$dabs_gap, ifelse(g$dabs_gap > att_n$dabs_gap, "more than", "less than"), att_n$dabs_gap, ordinal(g$rank_dabs_gap), n_las_,
+    s2(g$p8_dis_0), s2(g$p8_dis_1), s2(g$p8_non_0), s2(g$p8_non_1), ifelse(g$dp8_gap <= 0, "widened", "narrowed"), abs(g$dp8_gap),
+    -g$pred, -g$pred_lo, -g$pred_hi, ifelse(g$dp8_gap <= 0, "widened", "changed"), verdict(g$dp8_gap, g$pred, g$pred_lo, g$pred_hi), ordinal(g$rank_resid), n_las_) |>
+    paste0(with(AT$la_gap |> filter(to == "202223", la_name == la), sprintf(" A year earlier, to 2022/23, it had %s by %.2f against %.2f predicted%s.", ifelse(dp8_gap <= 0, "widened", "narrowed"), abs(dp8_gap), -pred,
+      ifelse(vkey(dp8_gap, pred_lo, pred_hi) == vkey(g$dp8_gap, g$pred_lo, g$pred_hi), ", the same picture", paste0(": ", sub(", within the range of the prediction", "", verdict(dp8_gap, pred, pred_lo, pred_hi)), ", so the year chosen matters"))))) }
+ordinal <- function(k) paste0(k, ifelse(k %% 100 %in% 11:13, "th", c("th", "st", "nd", "rd", rep("th", 6))[k %% 10 + 1]))
+# within-school slopes: the page's own area where it has enough schools, its authority, Sussex and England
+SL_AREAS <- unique(c(if (TIER == "district") character(0) else NAME, OWN_LA, "Sussex"))
+att_sl <- AT$local_slope |> filter(area %in% SL_AREAS) |> mutate(area = factor(area, SL_AREAS)) |> arrange(area)
+att_en <- AT$school |> filter(grepl("^Within school", model))
+own_sl <- if (TIER == "region") "Sussex" else if (TIER == "la") NAME else PARENT
+sl_ <- function(a, g) att_sl |> filter(area == a, group == g)
+sl_text <- function(a) { d <- sl_(a, "Disadvantaged"); e <- att_en |> filter(group == "Disadvantaged")
+  cmp <- if (d$diff_p < 0.05) ifelse(d$b < e$b, "clearly steeper", "clearly shallower") else if (d$diff_p > 0.5) "much the same" else
+    paste0(ifelse(d$b < e$b, "steeper", "shallower"), ", though with ", d$schools, " schools the difference could be chance (p = ", sprintf("%.2f", d$diff_p), ")")
+  sprintf("In %s's %d schools, a point more absence in a year went with %.3f grades per subject less progress for disadvantaged pupils (%.3f to %.3f), against %.3f in England's schools: %s. For other pupils, %.3f (%.3f to %.3f) against %.3f.",
+    a, d$schools, -d$b, -d$hi, -d$lo, -e$b, cmp, -sl_(a, "Non-disadvantaged")$b, -sl_(a, "Non-disadvantaged")$hi, -sl_(a, "Non-disadvantaged")$lo,
+    -(att_en |> filter(group == "Non-disadvantaged"))$b) }
+n_dist <- if (TIER == "district") sum(w$lad %in% NAME) else NA
+cap_ly <- paste0("Absence and Progress 8 for all, disadvantaged and non-disadvantaged pupils, ", and_list(c(LA_SHOW, "England")), ", by the summer of each academic year. Absence: state-funded secondary, full year (none comparable for 2019/20 and 2020/21). Progress 8: all state-funded schools; not calculated for 2019/20 to 2020/21 or from 2024/25. Sources: DfE, Pupil absence in schools in England; Key stage 4 performance.")
+cap_gd <- paste0("Change in the Progress 8 gap (disadvantaged minus other pupils) from 2018/19 to 2023/24, grades per subject: what happened (open diamond), and what the widening of the same authority's absence gap would predict at England's within-authority rate (dot, with 95% interval). Below zero, the gap widened. ", and_list(c(LA_SHOW, "England")), ".")
+cap_sl <- paste0("Change in a school's Progress 8 with each percentage point more absence in the same school (autumn and spring), 2021/22 to 2023/24, school and year fixed effects, 95% intervals clustered by school: ", and_list(c(as.character(SL_AREAS), "England")), ". Filled dots: different from zero.")
+```
+
+Nationally, where absence rose more after the pandemic, pupils' progress fell
+more, and disadvantaged pupils, whose absence rose most, fell further behind
+(see [Did the rise in absence cost attainment?](@@ROOT@@attendance_expectations.qmd#sec-attainment)).
+This section asks the same questions locally. Did `r if (TIER == "region") "Sussex's authorities" else OWN_LA`
+see the same widening of the progress gap, and is absence linked to progress
+more or less strongly in local schools? `r if (TIER == "district") paste0("DfE publishes these figures by authority, so the authority figures here are ", PARENT, "'s. ")`Absence is for state-funded secondary pupils over the full year;
+Progress 8 is in grades per subject against pupils with the same KS2
+results.
+
+```{r fig-att-local-years}
+#| fig-cap: !expr cap_ly
+#| fig-height: 5.4
+#| fig-width: 9.5
+#| fig-alt: "Line charts of absence and Progress 8 for the three pupil groups in each authority and England, 2019 to 2025. Absence rises sharply after 2019 in every area, most for disadvantaged pupils; Progress 8 for disadvantaged pupils is below zero throughout."
+ly <- AT$la_years |> filter(area %in% c(LA_SHOW, "England"), year != "202021") |>
+  mutate(x = sy(year), area = factor(area, c(LA_SHOW, "England")))
+ly <- bind_rows(
+  ly |> transmute(area, group, x, y = absence, measure = "Absence (%)"),
+  ly |> transmute(area, group, x, y = p8, measure = "Progress 8")) |> filter(is.finite(y)) |>
+  bind_rows(tidyr::expand_grid(area = factor(c(LA_SHOW, "England"), c(LA_SHOW, "England")), group = names(GROUP_COL)[1:3],
+                               x = c(2020L, 2021L), measure = c("Absence (%)", "Progress 8")) |> mutate(y = NA_real_))
+ggplot(ly, aes(x, y, colour = group)) + geom_hline(data = data.frame(measure = "Progress 8", y = 0), aes(yintercept = y), colour = GREY, linewidth = 0.35) +
+  geom_line(linewidth = 0.8, na.rm = TRUE) + geom_point(size = 1.5, na.rm = TRUE) +
+  facet_grid(measure ~ area, scales = "free_y", switch = "y") + scale_colour_manual(values = GROUP_COL[1:3], name = NULL) +
+  scale_x_continuous(breaks = c(2019, 2022, 2024)) + labs(x = NULL, y = NULL) + theme_note(10) +
+  theme(legend.position = "top", strip.placement = "outside")
+```
+
+`r paste(sapply(if (TIER == "region") SUSSEX_LAS else OWN_LA, la_bullet), collapse = "\n")`
+- **England:** the absence gap widened by `r sprintf("%.1f", att_n$dabs_gap)` points and the progress gap by `r sprintf("%.2f", abs(att_n$dp8_gap))`, of which the absence would account for `r sprintf("%.2f", -att_n$pred)` (`r sprintf("%.2f", -att_n$pred_lo)` to `r sprintf("%.2f", -att_n$pred_hi)`).
+
+```{r fig-att-local-gap}
+#| fig-cap: !expr cap_gd
+#| fig-height: 3.3
+#| fig-width: 9
+#| fig-alt: "Dot-and-interval chart of predicted and actual change in the disadvantage progress gap for each Sussex authority and England; all predictions are below zero."
+gd <- bind_rows(att_g |> filter(la_name %in% LA_SHOW) |> transmute(row = la_name, dp8_gap, pred, pred_lo, pred_hi),
+                att_n |> transmute(row = "England", dp8_gap, pred, pred_lo, pred_hi)) |>
+  mutate(row = factor(row, rev(c(LA_SHOW, "England"))))
+ggplot(gd, aes(y = row)) + geom_vline(xintercept = 0, colour = GREY, linewidth = 0.45) +
+  geom_linerange(aes(xmin = pred_hi, xmax = pred_lo, colour = "Predicted from the rise in absence"), linewidth = 0.8) +
+  geom_point(aes(x = pred, colour = "Predicted from the rise in absence"), size = 2.4) +
+  geom_point(aes(x = dp8_gap, colour = "What happened"), shape = 23, size = 3, stroke = 1.1, fill = "white") +
+  scale_colour_manual(values = c("Predicted from the rise in absence" = BPURPLE, "What happened" = DPURPLE), name = NULL) +
+  labs(x = "Change in the Progress 8 gap, 2018/19 to 2023/24 (grades per subject)", y = NULL) + theme_note(11) +
+  theme(legend.position = "top", panel.grid.major.y = element_blank())
+```
+
+```{r tbl-att-local-gap}
+#| tbl-cap: "The figures behind the chart. Absence: state-funded secondary, full year, %. Progress 8: grades per subject. Rank: of the authorities with at least 100 disadvantaged pupils at the end of KS4, 1st is the largest widening of the absence gap, or the gap in progress widening most against what its absence predicts."
+bind_rows(att_g |> filter(la_name %in% LA_SHOW) |> mutate(la_name = factor(la_name, LA_SHOW)) |> arrange(la_name) |>
+            transmute(Area = as.character(la_name), dd = dabs_dis, dn = dabs_non, dg = dabs_gap, pd = sprintf("%s to %s", s2(p8_dis_0), s2(p8_dis_1)),
+                      pn = sprintf("%s to %s", s2(p8_non_0), s2(p8_non_1)), gap = dp8_gap, pr = sprintf("%+.2f (%+.2f to %+.2f)", pred, pred_hi, pred_lo),
+                      r1 = ordinal(rank_dabs_gap), r2 = ordinal(rank_resid)),
+          att_n |> transmute(Area = "England", dd = NA, dn = NA, dg = dabs_gap, pd = "", pn = "", gap = dp8_gap,
+                             pr = sprintf("%+.2f (%+.2f to %+.2f)", pred, pred_hi, pred_lo), r1 = "", r2 = "")) |>
+  mutate(dd = ifelse(is.na(dd), "", sprintf("%+.1f", dd)), dn = ifelse(is.na(dn), "", sprintf("%+.1f", dn)), dg = sprintf("%+.1f", dg), gap = sprintf("%+.2f", gap)) |>
+  rename(`Absence rise, disadvantaged` = dd, `Absence rise, other pupils` = dn, `Absence gap widened by` = dg,
+         `Progress 8, disadvantaged` = pd, `Progress 8, other pupils` = pn, `Change in progress gap` = gap,
+         `Predicted from absence` = pr, `Rank: absence gap` = r1, `Rank: gap against prediction` = r2) |>
+  kt(align = "lrrrrrrrrr")
+```
+
+The prediction uses England's within-authority rate: across the
+`r b_wa$las` authorities, with each authority's own effect removed,
+$\Delta P8_{ag} = \beta\,\Delta\text{absence}_{ag} + \alpha_a + \gamma_g + e_{ag}$
+for disadvantaged and other pupils $g$, giving
+$\hat\beta = `r sprintf("%.3f", b_wa$b)`$ (`r sprintf("%.3f", b_wa$lo)` to `r sprintf("%.3f", b_wa$hi)`)
+grades per subject per point. An authority's predicted change in the gap is
+$\hat\beta$ times the widening of its absence gap.
+
+```r
+lm(dy ~ dabs + group + la_name, data = LA2, weights = pupils)          # R/67: England's within-authority rate
+pred <- b * (dabs_disadvantaged - dabs_other)                          # an authority's predicted change in the gap
+```
+
+**Is absence linked to progress more strongly in local schools?** Each
+school compared with itself over 2021/22, 2022/23 and 2023/24: when its
+absence rose, did its pupils' Progress 8 fall, and by more or less than in
+schools elsewhere in England?
+
+```{r fig-att-local-slope}
+#| fig-cap: !expr cap_sl
+#| fig-height: !expr 1.3 + 0.75 * (length(SL_AREAS) + 1)
+#| fig-alt: "Dot-and-interval chart of the within-school link between absence and Progress 8 for all, disadvantaged and non-disadvantaged pupils, for the local areas and England. All estimates are at or below zero; local intervals are wider than England's."
+bind_rows(att_sl |> transmute(row = sprintf("%s (%d schools)", area, schools), group, b, se),
+          att_en |> transmute(row = sprintf("England (%s schools)", format(max(schools), big.mark = ",")), group, b, se)) |>
+  ci_plot("Change in Progress 8 per point more absence (grades per subject)", wrap = 30)
+```
+
+```{r tbl-att-local-slope}
+#| tbl-cap: "The estimates behind the chart, and the test of whether the area's schools differ from the rest of England's (the interaction term)."
+bind_rows(att_sl |> transmute(Area = as.character(area), Pupils = group, Schools = as.character(schools),
+                              Estimate = sprintf("%.3f (%.3f to %.3f)", b, lo, hi), `Rest of England` = sprintf("%.3f", rest),
+                              `Difference (p)` = sprintf("%+.3f (%.2f)", diff, diff_p)),
+          att_en |> transmute(Area = "England", Pupils = group, Schools = format(schools, big.mark = ","),
+                              Estimate = sprintf("%.3f (%.3f to %.3f)", b, lo, hi), `Rest of England` = "", `Difference (p)` = "")) |>
+  kt(align = "llrrrr")
+```
+
+For school $s$ in year $t$, with $L_s = 1$ for the area's schools:
+$P8_{st} = (\beta + \delta L_s)\,\text{absence}_{st} + \alpha_s + \tau_t + e_{st}$.
+The area's rate is $\beta + \delta$; $\delta$ tests the difference.
+
+```r
+fixest::feols(p8 ~ absence + absence:local | URN + tp, data = P, cluster = ~URN)   # R/67
+```
+
+- `r sl_text(own_sl)`
+`r if (TIER == "district") paste0("- **", NAME, " has ", n_dist, " ", ifelse(n_dist == 1, "school", "schools"), "**, too few for a reliable estimate of its own, so the chart shows ", PARENT, " and Sussex.") else ""`
+- **What it means.** The rate is how much progress went with absence in the
+  same school over three years. It is an association: pupils who are
+  struggling both miss more school and make less progress. With
+  `r min(att_sl$schools)` to `r max(att_sl$schools)` schools, local
+  intervals are wide, so only a large difference from England would show.
+  The absence here is the whole school's, not that of the disadvantaged
+  pupils alone.
+
 # Over time
 
 ```{r time-setup}

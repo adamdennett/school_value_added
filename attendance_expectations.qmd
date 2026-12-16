@@ -1234,6 +1234,11 @@ sandwich::vcovCL(fit, cluster = ~ URN, type = "HC1")
   other way. The absence is the whole school's (years 7 to 11), not only
   the exam year group's. The 2023 return to 2019 grading also protected
   pupils whose performance was a little weaker.
+- **Locally.** The Sussex area pages repeat this for each authority:
+  [Brighton and Hove](areas/brighton_and_hove.qmd#absence-attainment),
+  [East Sussex](areas/east_sussex.qmd#absence-attainment),
+  [West Sussex](areas/west_sussex.qmd#absence-attainment) and
+  [Sussex](sussex.qmd#absence-attainment).
 
 ::: {.callout-important}
 ## An answer, of sorts

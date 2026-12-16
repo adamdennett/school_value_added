@@ -26,6 +26,9 @@
 #      2023/24 on the school's absence that year (autumn and spring, R/09's panel), with school
 #      and year fixed effects, errors clustered by school: does a school's absence rising go
 #      with its pupils' progress falling? And across schools in 2023/24, with intake.
+#   4. Local view, for the Sussex area pages: every authority's widening progress gap against what its
+#      widening absence gap predicts at the national within-authority rate, and the within-school slope
+#      for each Sussex area's schools against the rest of England.
 # Absence is the whole school's (years 7 to 11), not only the exam cohort's.
 # Output: data/absence_attainment.rds                    Rscript R/67_absence_attainment.R
 # ---------------------------------------------------------------------------
@@ -132,8 +135,55 @@ implied <- rbind(
   sch_fit[group == "All pupils", .(source = model, b_p8 = b, lo = lo, hi = hi)])
 implied[, `:=`(d_abs = d_abs, a8 = 10 * b_p8 * d_abs, a8_lo = 10 * lo * d_abs, a8_hi = 10 * hi * d_abs)]
 
+# ---- 5. local view (Sussex area pages) ------------------------------------------------------------------
+# (a) Every authority: how far the progress gap (disadvantaged minus the rest) widened from 2018/19,
+#     against what the national within-authority rate predicts from the widening of its absence gap.
+#     The residual says whether the gap widened more (negative) or less than the absence would predict.
+gap_of <- function(t, b, lo, hi) {
+  g <- dcast(L[year %in% c("201819", t) & group != "All pupils"], la_name + region_name ~ group + year, value.var = c("absence", "p8", "pupils"))
+  setnames(g, function(x) sub(paste0("_", t, "$"), "_1", sub("_201819$", "_0", sub("Non-disadvantaged", "non", sub("Disadvantaged", "dis", x)))))
+  g <- g[is.finite(p8_dis_0) & is.finite(p8_dis_1) & pupils_dis_1 >= 100]
+  g[, `:=`(to = t, dabs_dis = absence_dis_1 - absence_dis_0, dabs_non = absence_non_1 - absence_non_0,
+           dp8_dis = p8_dis_1 - p8_dis_0, dp8_non = p8_non_1 - p8_non_0)]
+  g[, `:=`(dabs_gap = dabs_dis - dabs_non, dp8_gap = dp8_dis - dp8_non)]
+  g[, `:=`(pred = b * dabs_gap, pred_lo = hi * dabs_gap, pred_hi = lo * dabs_gap)][, resid := dp8_gap - pred]
+  g[, `:=`(n_las = .N, rank_dabs_gap = frank(-dabs_gap, ties.method = "min"), rank_resid = frank(resid, ties.method = "min"), sd_resid = sd(resid))]
+  g[]
+}
+la_gap <- rbindlist(lapply(c("202223", "202324"), function(t) {
+  z <- la_fit[measure == "p8" & to == t & grepl("^Within", model)]; gap_of(t, z$b, z$lo, z$hi) }))
+nat_gap <- rbindlist(lapply(c("202223", "202324"), function(t) {
+  z <- la_fit[measure == "p8" & to == t & grepl("^Within", model)]
+  p <- function(y, g) ks4_nat[year == y & group == g, p8]; a <- function(y, g) abs_grp_nat[year == y & group == g, absence]
+  dg <- (a(t, "Disadvantaged") - a("201819", "Disadvantaged")) - (a(t, "Non-disadvantaged") - a("201819", "Non-disadvantaged"))
+  data.table(to = t, dabs_gap = dg, dp8_gap = (p(t, "Disadvantaged") - p("201819", "Disadvantaged")) - (p(t, "Non-disadvantaged") - p("201819", "Non-disadvantaged")),
+             pred = z$b * dg, pred_lo = z$hi * dg, pred_hi = z$lo * dg) }))
+
+# (b) Sussex areas: is a point of absence worth more or less progress in their schools than elsewhere?
+#     The within-school model of section 3 with a separate slope for the area's schools (fixest).
+sus <- as.data.table(readRDS(here::here("data", "va_v2.rds"))$schools)[, .(URN = as.integer(URN), LANAME, lad)]
+PS <- merge(P, sus, by = "URN", all.x = TRUE)
+AREAS_L <- c(list(Sussex = PS$LANAME %in% SUSSEX_LAS), setNames(lapply(SUSSEX_LAS, function(l) PS$LANAME %in% l), SUSSEX_LAS),
+             setNames(lapply(sort(setdiff(unique(PS$lad[PS$LANAME %in% SUSSEX_LAS]), c(NA, "Brighton and Hove"))), function(d) PS$lad %in% d),
+                      sort(setdiff(unique(PS$lad[PS$LANAME %in% SUSSEX_LAS]), c(NA, "Brighton and Hove")))))
+local_slope <- rbindlist(lapply(names(AREAS_L), function(a) {
+  PS[, loc := as.integer(AREAS_L[[a]])]
+  rbindlist(lapply(c(p8 = "All pupils", p8_dis = "Disadvantaged", p8_non = "Non-disadvantaged") |> names(), function(v) {
+    x <- PS[is.finite(get(v))][, n := .N, by = URN][n >= 2]
+    f <- fixest::feols(as.formula(paste(v, "~ absence + absence:loc | URN + tp")), data = x, cluster = ~URN)
+    cf <- coef(f); V <- vcov(f); k <- c("absence", "absence:loc")
+    data.table(area = a, group = c(p8 = "All pupils", p8_dis = "Disadvantaged", p8_non = "Non-disadvantaged")[[v]],
+               schools = uniqueN(x[loc == 1L, URN]), b = sum(cf[k]), se = sqrt(sum(V[k, k])),
+               rest = cf[["absence"]], diff = cf[["absence:loc"]], diff_se = sqrt(V["absence:loc", "absence:loc"]))
+  }))
+}))
+local_slope[, `:=`(lo = b - 1.96 * se, hi = b + 1.96 * se, diff_p = 2 * pnorm(-abs(diff / diff_se)))]
+la_years <- rbind(L[la_name %in% SUSSEX_LAS, .(area = la_name, year, group, absence, p8, a8)],
+                  merge(abs_grp_nat, ks4_nat[, .(year, group, p8, a8)], by = c("year", "group"), all = TRUE)[, area := "England"])
+
 res <- list(abs_nat = abs_nat, grades = grades, gap = gap, ks4_nat = ks4_nat, nrt = NRT, abs_grp_nat = abs_grp_nat,
-            la = L, la_fit = la_fit, school = sch_fit, school_panel = P, implied = implied, d_abs = d_abs, built = Sys.Date())
+            la = L, la_fit = la_fit, school = sch_fit, school_panel = P, implied = implied, d_abs = d_abs,
+            la_gap = la_gap, nat_gap = nat_gap, local_slope = local_slope, la_years = la_years, built = Sys.Date())
 saveRDS(res, here::here("data", "absence_attainment.rds"))
 options(width = 200)
 print(dcast(abs_nat, year ~ what, value.var = "pct")); print(dcast(grades, year ~ grade, value.var = "pct")); print(gap)
@@ -141,3 +191,5 @@ print(dcast(ks4_nat, year ~ group, value.var = c("a8", "p8"))); print(dcast(abs_
 print(la_fit[, .(measure, to, model, las, mean_dy = round(mean_dy, 2), mean_dabs = round(mean_dabs, 2), b = round(b, 3), lo = round(lo, 3), hi = round(hi, 3))])
 print(sch_fit[, .(model, group, schools, obs, b = round(b, 4), lo = round(lo, 4), hi = round(hi, 4))])
 print(implied)
+print(la_gap[la_name %in% SUSSEX_LAS, .(to, la_name, dabs_dis, dabs_non, dabs_gap, dp8_dis, dp8_non, dp8_gap, pred = round(pred, 3), resid = round(resid, 3), n_las, rank_dabs_gap, rank_resid, sd_resid = round(sd_resid, 3))]); print(nat_gap)
+print(local_slope[, .(area, group, schools, b = round(b, 3), lo = round(lo, 3), hi = round(hi, 3), rest = round(rest, 3), diff_p = round(diff_p, 3))])
