@@ -1,0 +1,203 @@
+item,value,source
+schools_all,3265,va_v2.rds summary
+years,2021/22 to 2024/25,va_v2.rds spec
+reliability_all,0.88,va_v2.rds summary
+r2_expected_all,0.9,"cor(att8, expected)^2, school means"
+r2_expected_disadvantaged,0.85,"cor(att8, expected)^2, school means"
+r2_expected_non_disadvantaged,0.86,"cor(att8, expected)^2, school means"
+shap_absence_all,23.6,"v21_candidates.rds shapley, v2.1"
+shap_ks2_all,26,"v21_candidates.rds shapley, v2.1"
+shap_fsm_all,14.2,"v21_candidates.rds shapley, v2.1"
+shap_absence_disadvantaged,30.3,"v21_candidates.rds shapley, v2.1"
+shap_ks2_disadvantaged,22,"v21_candidates.rds shapley, v2.1"
+shap_fsm_disadvantaged,4.7,"v21_candidates.rds shapley, v2.1"
+shap_absence_non_disadvantaged,22.5,"v21_candidates.rds shapley, v2.1"
+shap_ks2_non_disadvantaged,29.1,"v21_candidates.rds shapley, v2.1"
+shap_fsm_non_disadvantaged,10.1,"v21_candidates.rds shapley, v2.1"
+absence_median_school,8.4,"va_wide latest full-year absence, median school"
+absence_p95_school,13,"va_wide latest full-year absence, 95th percentile"
+addtake_drop_all,-4.6,"national gradient, median to 95th pct absence"
+addtake_climb_all,3.2,VA median to top decile
+addtake_back_pct_all,71,climb / drop
+addtake_drop_disadvantaged,-5.1,"national gradient, median to 95th pct absence"
+addtake_climb_disadvantaged,3.7,VA median to top decile
+addtake_back_pct_disadvantaged,73,climb / drop
+addtake_drop_non_disadvantaged,-3.9,"national gradient, median to 95th pct absence"
+addtake_climb_non_disadvantaged,3.3,VA median to top decile
+addtake_back_pct_non_disadvantaged,86,climb / drop
+gradient_steeper_dis_vs_non_pct,77,VA v2.1 log(PERCTOT) coefficients
+cut10_gain_pct_all,2.5,"exp(b*log(0.9))-1, VA v2.1"
+cut10_gain_pct_disadvantaged,3.5,"exp(b*log(0.9))-1, VA v2.1"
+cut10_gain_pct_non_disadvantaged,1.9,"exp(b*log(0.9))-1, VA v2.1"
+r_va_absexcess_all,-0.07,"cor(VA, absence vs intake), England"
+r_va_absexcess_disadvantaged,-0.08,"cor(VA, absence vs intake), England"
+r_va_absexcess_non_disadvantaged,-0.04,"cor(VA, absence vs intake), England"
+es_quadrants_all,"both 5, VA despite worse attendance 6, below with worse 10, below despite better 5 (n 26)","ES schools, VA v2.1 x absence vs intake"
+es_quadrants_disadvantaged,"both 4, VA despite worse attendance 5, below with worse 11, below despite better 6 (n 26)","ES schools, VA v2.1 x absence vs intake"
+es_quadrants_non_disadvantaged,"both 5, VA despite worse attendance 6, below with worse 10, below despite better 5 (n 26)","ES schools, VA v2.1 x absence vs intake"
+abs_east_sussex_all_pupils_first,6,absence_attainment.rds la_years 201819
+abs_east_sussex_all_pupils_last,9.5,absence_attainment.rds la_years 202425
+abs_east_sussex_disadvantaged_first,9.7,absence_attainment.rds la_years 201819
+abs_east_sussex_disadvantaged_last,15.7,absence_attainment.rds la_years 202425
+abs_east_sussex_non_disadvantaged_first,4.8,absence_attainment.rds la_years 201819
+abs_east_sussex_non_disadvantaged_last,7.1,absence_attainment.rds la_years 202425
+abs_brighton_and_hove_all_pupils_first,6.3,absence_attainment.rds la_years 201819
+abs_brighton_and_hove_all_pupils_last,10.8,absence_attainment.rds la_years 202425
+abs_brighton_and_hove_disadvantaged_first,10.5,absence_attainment.rds la_years 201819
+abs_brighton_and_hove_disadvantaged_last,18,absence_attainment.rds la_years 202425
+abs_brighton_and_hove_non_disadvantaged_first,4.9,absence_attainment.rds la_years 201819
+abs_brighton_and_hove_non_disadvantaged_last,8,absence_attainment.rds la_years 202425
+abs_west_sussex_all_pupils_first,5.4,absence_attainment.rds la_years 201819
+abs_west_sussex_all_pupils_last,8.6,absence_attainment.rds la_years 202425
+abs_west_sussex_disadvantaged_first,9.3,absence_attainment.rds la_years 201819
+abs_west_sussex_disadvantaged_last,15.4,absence_attainment.rds la_years 202425
+abs_west_sussex_non_disadvantaged_first,4.6,absence_attainment.rds la_years 201819
+abs_west_sussex_non_disadvantaged_last,7,absence_attainment.rds la_years 202425
+abs_england_all_pupils_first,5.5,absence_attainment.rds la_years 201819
+abs_england_all_pupils_last,8.4,absence_attainment.rds la_years 202425
+abs_england_disadvantaged_first,8.2,absence_attainment.rds la_years 201819
+abs_england_disadvantaged_last,13.2,absence_attainment.rds la_years 202425
+abs_england_non_disadvantaged_first,4.5,absence_attainment.rds la_years 201819
+abs_england_non_disadvantaged_last,6.4,absence_attainment.rds la_years 202425
+reach_overall_1,54,covid_shift.rds mag: England's rise since 2018/19
+reach_overall_2,-11,"covid_shift.rds mag: Best quarter of schools for their intake, against the middle"
+reach_overall_3,-6,covid_shift.rds mag: After a change of trust
+reach_overall_4,29,covid_shift.rds mag: Intake: upper against lower quartile of expected absence
+reach_persistent_5,69,covid_shift.rds mag: England's rise since 2018/19
+reach_persistent_6,-13,"covid_shift.rds mag: Best quarter of schools for their intake, against the middle"
+reach_persistent_7,-16,covid_shift.rds mag: After a change of trust
+reach_persistent_8,39,covid_shift.rds mag: Intake: upper against lower quartile of expected absence
+precovid_overall,"median now 154, top quarter now 136",covid_shift.rds back; pre-pandemic median = 100
+precovid_persistent,"median now 174, top quarter now 146",covid_shift.rds back; pre-pandemic median = 100
+precovid_unauth,"median now 195, top quarter now 148",covid_shift.rds back; pre-pandemic median = 100
+precovid_severe,"median now 310, top quarter now 227",covid_shift.rds back; pre-pandemic median = 100
+precovid_illness,"median now 131, top quarter now 111",covid_shift.rds back; pre-pandemic median = 100
+absmodel_r2_Overall,60,"absence_causes.rds shapley r2_full, 2025/26 autumn+spring"
+absmodel_r2_Illness,30,"absence_causes.rds shapley r2_full, 2025/26 autumn+spring"
+absmodel_r2_Unauthorised,68,"absence_causes.rds shapley r2_full, 2025/26 autumn+spring"
+absmodel_r2_Persistent,65,"absence_causes.rds shapley r2_full, 2025/26 autumn+spring"
+absmodel_overall_poverty,8,"absence_causes.rds shapley, overall"
+absmodel_overall_send,10.2,"absence_causes.rds shapley, overall"
+absmodel_overall_young_carers,0.6,"absence_causes.rds shapley, overall"
+absmodel_overall_ethnicity_and_language,8.8,"absence_causes.rds shapley, overall"
+absmodel_overall_prior_attainment_and_neighbourhood,13.5,"absence_causes.rds shapley, overall"
+absmodel_overall_mobility_and_sex,5.5,"absence_causes.rds shapley, overall"
+absmodel_overall_school_type_mostly_selective_admissions_,10.2,"absence_causes.rds shapley, overall"
+absmodel_overall_place,3.4,"absence_causes.rds shapley, overall"
+spread_iqr_overall,24,"absence_causes.rds school_spread: quarter from top vs bottom, same intake, same LA"
+spread_r_years_overall,0.84,absence_causes.rds school_spread: correlation 2025/26 with 2024/25
+spread_iqr_persistent,31,"absence_causes.rds school_spread: quarter from top vs bottom, same intake, same LA"
+spread_r_years_persistent,0.84,absence_causes.rds school_spread: correlation 2025/26 with 2024/25
+spread_iqr_unauth,53,"absence_causes.rds school_spread: quarter from top vs bottom, same intake, same LA"
+spread_r_years_unauth,0.81,absence_causes.rds school_spread: correlation 2025/26 with 2024/25
+spread_iqr_severe,67,"absence_causes.rds school_spread: quarter from top vs bottom, same intake, same LA"
+spread_r_years_severe,0.7,absence_causes.rds school_spread: correlation 2025/26 with 2024/25
+es_gap_total_all_pupils,-2.6,decompose(): ES A8 against England
+es_gap_total_disadvantaged,-4.2,decompose(): ES A8 against England
+es_gap_total_non_disadvantaged,-2.1,decompose(): ES A8 against England
+es_decomp_all_pupils_points_below_england_absence,-1.23,decompose()
+es_decomp_all_pupils_points_below_england_prior_attainment_ks_,-0.86,decompose()
+es_decomp_all_pupils_points_below_england_region_the_south_east_,-0.4,decompose()
+es_decomp_all_pupils_points_below_england_east_sussex_s_schools_authority_and_school_effects_,0.27,decompose()
+es_decomp_disadvantaged_points_below_england_absence,-1.35,decompose()
+es_decomp_disadvantaged_points_below_england_prior_attainment_ks_,-0.54,decompose()
+es_decomp_disadvantaged_points_below_england_region_the_south_east_,-1.23,decompose()
+es_decomp_disadvantaged_points_below_england_east_sussex_s_schools_authority_and_school_effects_,0.04,decompose()
+es_decomp_non_disadvantaged_points_below_england_absence,-1.01,decompose()
+es_decomp_non_disadvantaged_points_below_england_prior_attainment_ks_,-0.78,decompose()
+es_decomp_non_disadvantaged_points_below_england_region_the_south_east_,-0.4,decompose()
+es_decomp_non_disadvantaged_points_below_england_east_sussex_s_schools_authority_and_school_effects_,0.5,decompose()
+absence_england_mean_school,8.6,"va_wide latest full-year absence, mean of schools"
+am_abs_east_sussex_all_pupils,-1.2,national gradient at area mean absence vs England
+am_va_east_sussex_all_pupils,0,mean VA v2.1
+am_absence_east_sussex,9.7,"mean of schools, latest full year"
+am_abs_east_sussex_disadvantaged,-1.4,national gradient at area mean absence vs England
+am_va_east_sussex_disadvantaged,-0.7,mean VA v2.1
+am_abs_east_sussex_non_disadvantaged,-1.1,national gradient at area mean absence vs England
+am_va_east_sussex_non_disadvantaged,0.1,mean VA v2.1
+am_abs_brighton_and_hove_all_pupils,-2.8,national gradient at area mean absence vs England
+am_va_brighton_and_hove_all_pupils,1.4,mean VA v2.1
+am_absence_brighton_and_hove,11.3,"mean of schools, latest full year"
+am_abs_brighton_and_hove_disadvantaged,-3.2,national gradient at area mean absence vs England
+am_va_brighton_and_hove_disadvantaged,0.4,mean VA v2.1
+am_abs_brighton_and_hove_non_disadvantaged,-2.4,national gradient at area mean absence vs England
+am_va_brighton_and_hove_non_disadvantaged,1.5,mean VA v2.1
+am_abs_west_sussex_all_pupils,-0.1,national gradient at area mean absence vs England
+am_va_west_sussex_all_pupils,-0.3,mean VA v2.1
+am_absence_west_sussex,8.7,"mean of schools, latest full year"
+am_abs_west_sussex_disadvantaged,-0.1,national gradient at area mean absence vs England
+am_va_west_sussex_disadvantaged,-1.7,mean VA v2.1
+am_abs_west_sussex_non_disadvantaged,-0.1,national gradient at area mean absence vs England
+am_va_west_sussex_non_disadvantaged,-0.4,mean VA v2.1
+gapsplit_brighton_and_hove_a8_all_pupils,1.15,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_a8_all_pupils,-2.47,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_a8_all_pupils,0.15,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_brighton_and_hove_absence_all_pupils,-1.5,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_absence_all_pupils,-1.09,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_absence_all_pupils,0.08,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_brighton_and_hove_arrive_all_pupils,0.12,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_arrive_all_pupils,-0.12,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_arrive_all_pupils,-0.06,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_brighton_and_hove_p8_all_pupils,0.03,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_p8_all_pupils,-0.11,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_p8_all_pupils,0.07,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_brighton_and_hove_a8_disadvantaged,-2.15,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_a8_disadvantaged,-4.25,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_a8_disadvantaged,-3.25,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_brighton_and_hove_absence_disadvantaged,-3.26,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_absence_disadvantaged,-2.79,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_absence_disadvantaged,-1.53,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_brighton_and_hove_arrive_disadvantaged,-0.06,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_arrive_disadvantaged,-0.13,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_arrive_disadvantaged,-0.18,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_brighton_and_hove_p8_disadvantaged,-0.15,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_p8_disadvantaged,-0.29,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_p8_disadvantaged,-0.14,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_brighton_and_hove_a8_non_disadvantaged,1.78,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_a8_non_disadvantaged,-2.37,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_a8_non_disadvantaged,-0.95,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_brighton_and_hove_absence_non_disadvantaged,-1.11,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_absence_non_disadvantaged,-0.69,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_absence_non_disadvantaged,-0.36,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_brighton_and_hove_arrive_non_disadvantaged,0.15,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_arrive_non_disadvantaged,-0.14,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_arrive_non_disadvantaged,-0.12,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_brighton_and_hove_p8_non_disadvantaged,0.06,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_east_sussex_p8_non_disadvantaged,-0.09,"three_gaps.rds lev, mean over years; + = better than same group in England"
+gapsplit_west_sussex_p8_non_disadvantaged,0.03,"three_gaps.rds lev, mean over years; + = better than same group in England"
+n_las_gap_widening,148,"three_gaps.rds lev, authorities with both years"
+england_abs_gap_widening,3.1,three_gaps.rds lev
+abs_gap_widen_east_sussex,3.6,"three_gaps.rds lev, 2018/19 to 2024/25"
+abs_gap_widen_rank_east_sussex,54,of 148 ; 1 = widened most
+abs_gap_widen_brighton_and_hove,4.4,"three_gaps.rds lev, 2018/19 to 2024/25"
+abs_gap_widen_rank_brighton_and_hove,22,of 148 ; 1 = widened most
+abs_gap_widen_west_sussex,3.6,"three_gaps.rds lev, 2018/19 to 2024/25"
+abs_gap_widen_rank_west_sussex,50,of 148 ; 1 = widened most
+abs_gap_east_sussex_201819,5,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_east_sussex_202223,9.7,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_east_sussex_202324,9.7,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_east_sussex_202425,8.5,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_change_2425_east_sussex,-1.2,"three_gaps.rds lev, 2023/24 to 2024/25"
+abs_gap_narrow_rank_2425_east_sussex,5,of 148 ; 1 = narrowed most in 2024/25
+abs_gap_brighton_and_hove_201819,5.6,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_brighton_and_hove_202223,8.5,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_brighton_and_hove_202324,9,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_brighton_and_hove_202425,9.9,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_change_2425_brighton_and_hove,0.9,"three_gaps.rds lev, 2023/24 to 2024/25"
+abs_gap_narrow_rank_2425_brighton_and_hove,145,of 148 ; 1 = narrowed most in 2024/25
+abs_gap_west_sussex_201819,4.7,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_west_sussex_202223,7.8,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_west_sussex_202324,8.3,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_west_sussex_202425,8.3,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_change_2425_west_sussex,0,"three_gaps.rds lev, 2023/24 to 2024/25"
+abs_gap_narrow_rank_2425_west_sussex,105,of 148 ; 1 = narrowed most in 2024/25
+abs_gap_england_201819,3.7,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_england_202223,6.8,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_england_202324,7.1,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_england_202425,6.8,"three_gaps.rds lev, disadvantaged minus non-disadvantaged absence"
+abs_gap_change_2425_england,-0.3,"three_gaps.rds lev, 2023/24 to 2024/25"
+es_days_missed_per_pupil,18.4,190 days x ES mean school absence
+es_best_quarter_days_saved,2,days x best-quarter-vs-middle %
+best_quarter_gain_pct_all,2.7,VA gradient at the best-quarter cut
+best_quarter_gain_pct_disadvantaged,3.9,VA gradient at the best-quarter cut
+best_quarter_gain_pct_non_disadvantaged,2.2,VA gradient at the best-quarter cut

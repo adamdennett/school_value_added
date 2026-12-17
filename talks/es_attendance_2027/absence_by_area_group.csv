@@ -1,0 +1,61 @@
+area,year,group,absence,p8,a8,yr,g
+Brighton and Hove,201819,All pupils,6.27016617858124,-0.08,47.6,2019,All pupils
+Brighton and Hove,201819,Disadvantaged,10.4784501421235,-0.7,33.7,2019,Disadvantaged
+Brighton and Hove,201819,Non-disadvantaged,4.91896793266353,0.13,52.3,2019,Non-disadvantaged
+East Sussex,201819,All pupils,6.0098621713333,-0.06,45.3,2019,All pupils
+East Sussex,201819,Disadvantaged,9.74961120958958,-0.62,33.5,2019,Disadvantaged
+East Sussex,201819,Non-disadvantaged,4.79940441844869,0.12,48.9,2019,Non-disadvantaged
+West Sussex,201819,All pupils,5.43925228456342,0.05,46.9,2019,All pupils
+West Sussex,201819,Disadvantaged,9.34886995941477,-0.6,33.3,2019,Disadvantaged
+West Sussex,201819,Non-disadvantaged,4.61865844922276,0.18,49.5,2019,Non-disadvantaged
+Brighton and Hove,202122,All pupils,10.4927674631059,0.09,51.6,2022,All pupils
+Brighton and Hove,202122,Disadvantaged,16.1333469410987,-0.52,37.1,2022,Disadvantaged
+Brighton and Hove,202122,Non-disadvantaged,8.70241282979325,0.27,55.9,2022,Non-disadvantaged
+East Sussex,202122,All pupils,9.46476593416784,-0.11,46.5,2022,All pupils
+East Sussex,202122,Disadvantaged,15.5596625377388,-0.78,33.3,2022,Disadvantaged
+East Sussex,202122,Non-disadvantaged,7.49702790226213,0.1,50.7,2022,Non-disadvantaged
+West Sussex,202122,All pupils,8.63988216929523,0.1,49.1,2022,All pupils
+West Sussex,202122,Disadvantaged,14.3652584158345,-0.63,34.3,2022,Disadvantaged
+West Sussex,202122,Non-disadvantaged,7.48792342955112,0.23,51.9,2022,Non-disadvantaged
+Brighton and Hove,202223,All pupils,10.1347650328328,0,47.8,2023,All pupils
+Brighton and Hove,202223,Disadvantaged,16.5203720817096,-0.74,32.5,2023,Disadvantaged
+Brighton and Hove,202223,Non-disadvantaged,8.02555943321871,0.21,52.3,2023,Non-disadvantaged
+East Sussex,202223,All pupils,10.3789367359457,-0.19,43.6,2023,All pupils
+East Sussex,202223,Disadvantaged,17.5841819094769,-0.93,30.3,2023,Disadvantaged
+East Sussex,202223,Non-disadvantaged,7.9297700490769,0.03,47.8,2023,Non-disadvantaged
+West Sussex,202223,All pupils,8.68857051715233,0.05,46.4,2023,All pupils
+West Sussex,202223,Disadvantaged,15.1152282762579,-0.71,31.9,2023,Disadvantaged
+West Sussex,202223,Non-disadvantaged,7.34615204061585,0.2,49.4,2023,Non-disadvantaged
+Brighton and Hove,202324,All pupils,10.6255144984507,0.08,48,2024,All pupils
+Brighton and Hove,202324,Disadvantaged,17.3802696106212,-0.59,33.9,2024,Disadvantaged
+Brighton and Hove,202324,Non-disadvantaged,8.3404327167936,0.29,52.3,2024,Non-disadvantaged
+East Sussex,202324,All pupils,10.3130022176065,-0.18,43.1,2024,All pupils
+East Sussex,202324,Disadvantaged,17.4416907037623,-0.9,30.1,2024,Disadvantaged
+East Sussex,202324,Non-disadvantaged,7.76935078975711,0.05,47.2,2024,Non-disadvantaged
+West Sussex,202324,All pupils,8.74020768319274,0.03,46.1,2024,All pupils
+West Sussex,202324,Disadvantaged,15.5729290290858,-0.7,31.6,2024,Disadvantaged
+West Sussex,202324,Non-disadvantaged,7.29493310382295,0.17,48.9,2024,Non-disadvantaged
+Brighton and Hove,202425,All pupils,10.7873807742659,,46.2,2025,All pupils
+Brighton and Hove,202425,Disadvantaged,17.9584398814768,,32.5,2025,Disadvantaged
+Brighton and Hove,202425,Non-disadvantaged,8.04845221209452,,51.2,2025,Non-disadvantaged
+East Sussex,202425,All pupils,9.46618213780051,,43.1,2025,All pupils
+East Sussex,202425,Disadvantaged,15.6517691335913,,30.3,2025,Disadvantaged
+East Sussex,202425,Non-disadvantaged,7.14005451813226,,47.6,2025,Non-disadvantaged
+West Sussex,202425,All pupils,8.62924535305395,,46.2,2025,All pupils
+West Sussex,202425,Disadvantaged,15.3588444255661,,31.4,2025,Disadvantaged
+West Sussex,202425,Non-disadvantaged,7.04176310464795,,49.4,2025,Non-disadvantaged
+England,201819,All pupils,5.48990353908385,-0.03,46.7,2019,All pupils
+England,201819,Disadvantaged,8.18522979694104,-0.45,36.7,2019,Disadvantaged
+England,201819,Non-disadvantaged,4.46291767111006,0.13,50.3,2019,Non-disadvantaged
+England,202122,All pupils,8.98860614841992,-0.03,48.8,2022,All pupils
+England,202122,Disadvantaged,13.1862481614865,-0.55,37.6,2022,Disadvantaged
+England,202122,Non-disadvantaged,7.42799588928419,0.15,52.8,2022,Non-disadvantaged
+England,202223,All pupils,9.01221799540542,-0.03,46.3,2023,All pupils
+England,202223,Disadvantaged,13.9603180452148,-0.57,35,2023,Disadvantaged
+England,202223,Non-disadvantaged,7.12771161946457,0.17,50.3,2023,Non-disadvantaged
+England,202324,All pupils,8.88915834926812,-0.03,45.9,2024,All pupils
+England,202324,Disadvantaged,13.9567186808123,-0.57,34.6,2024,Disadvantaged
+England,202324,Non-disadvantaged,6.90311358507423,0.16,50,2024,Non-disadvantaged
+England,202425,All pupils,8.43643845634837,,46.1,2025,All pupils
+England,202425,Disadvantaged,13.1797605538728,,34.9,2025,Disadvantaged
+England,202425,Non-disadvantaged,6.38545306471464,,50.4,2025,Non-disadvantaged
