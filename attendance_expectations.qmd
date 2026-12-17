@@ -1240,6 +1240,395 @@ sandwich::vcovCL(fit, cluster = ~ URN, type = "HC1")
   [West Sussex](areas/west_sussex.qmd#absence-attainment) and
   [Sussex](sussex.qmd#absence-attainment).
 
+### Three gaps, and who makes them {#sec-three-gaps}
+
+```{r gap3-setup}
+#| include: false
+# Built by R/68_three_gaps.R from R/67's national and authority tables (DfE KS4 performance and pupil absence)
+TG <- readRDS(here::here("data", "three_gaps.rds"))
+G3 <- as.data.table(TG$gaps); LV <- as.data.table(TG$lev); AV <- as.data.table(TG$avg); CR <- as.data.table(TG$cross); CW <- as.data.table(TG$chg_w)
+M_ORD <- c("absence", "a8", "arrive", "p8")
+M_LAB <- c(absence = "Absence gap (percentage points)", a8 = "Attainment gap (Attainment 8 points)",
+           arrive = "Gap on arrival, from KS2 (grades per subject)", p8 = "Progress gap (grades per subject)")
+M_SHORT <- c(absence = "Absence", a8 = "Attainment 8", arrive = "Arrival (from KS2)", p8 = "Progress 8")
+A4 <- c("England", SUSSEX_LAS)
+g3 <- function(a, m, y = "202324", v = "gap") G3[area == a & measure == m & year == y][[v]]
+pch <- function(a, m, y1 = "202324") sprintf("%+.0f%%", 100 * (g3(a, m, y1) / g3(a, m, "201819") - 1))
+av <- function(a, m, v) AV[area == a & measure == m][[v]]
+cr <- function(m, p, k = "Level against England", y = "202324", v = "b") CR[kind == k & measure == m & year == y & grepl(p, part)][[v]]
+cri <- function(m, p, k = "Level against England", y = "202324") sprintf("%s (%s to %s)", pc0(cr(m, p, k, y)), pc0(cr(m, p, k, y, "lo")), pc0(cr(m, p, k, y, "hi")))
+lv <- function(a, g, m, y = "202324") LV[area == a & group == g & measure == m & year == y, value]
+n_las3 <- TG$n_las
+yl3 <- function(y) paste0(substr(y, 1, 4), "/", substr(y, 5, 6))
+ordinal3 <- function(k) paste0(k, ifelse(k %% 100 %in% 11:13, "th", c("th", "st", "nd", "rd", rep("th", 6))[k %% 10 + 1]))
+cap_who <- paste0("Each local authority in 2023/24 (", n_las3, " with at least 100 disadvantaged pupils at the end of KS4), against England's same pupil group. Across, how much better non-disadvantaged pupils do than non-disadvantaged pupils in England; up, the same for disadvantaged pupils (for absence, lower absence is better). On the diagonal an authority has England's gap. Below it the gap is wider, from others doing better (to the right) or disadvantaged pupils doing worse (down). England is the cross at zero. Sources as above.")
+cap_share <- paste0("How much of the difference in gaps between authorities comes from each group, with 95% intervals (HC1), ", n_las3, " authorities, unweighted. Left, gaps against England in 2023/24; right, the change in each authority's gap from 2018/19 to 2023/24 (each group's change within the authority). Non-disadvantaged is the share from other pupils doing better, disadvantaged the share from disadvantaged pupils doing worse; the two add up to 1, so a share above 1 means the other group moves the opposite way. Filled dots: different from zero.")
+```
+
+Most research on disadvantage measures one gap: attainment. Two more sit
+beside it. One is in absence. The other is in progress, the part of the
+attainment gap that opens during secondary school. The rest of the
+attainment gap is the gap pupils arrive with, which is what their KS2
+results predict. Progress 8 is a pupil's Attainment 8 over ten (grades per
+subject) less what pupils with the same KS2 results score nationally, so,
+in grades per subject,
+
+$$\frac{\text{attainment gap}}{10} = \text{gap on arrival} + \text{progress gap}.$$
+
+The split is approximate, because Progress 8 counts only pupils with KS2
+results. Every gap here is between disadvantaged pupils and the rest, and
+is written so that positive means disadvantaged pupils are behind.
+
+```{r fig-gap3-trend}
+#| echo: false
+#| fig-height: 5.6
+#| fig-width: 9
+#| fig-cap: "The three disadvantage gaps, and the gap on arrival, in England and the three Sussex authorities, by the summer of each academic year. Absence: state-funded secondary, full year, disadvantaged minus other pupils (FSM in the last six years). Attainment 8 and Progress 8: all state-funded schools, other pupils minus disadvantaged (FSM in the last six years, or looked after). Gap on arrival: the attainment gap over ten less the progress gap. 2019/20 to 2021/22 are left out (no exams, then teacher-assessed or halfway grading); Progress 8 was not calculated from 2024/25. Sources: DfE, Key stage 4 performance; Pupil absence in schools in England."
+#| fig-alt: "Four line charts, 2019 to 2025, for England, Brighton and Hove, East Sussex and West Sussex. The absence gap roughly doubles everywhere, to 7 points in England and 8 to 10 in Sussex. The attainment gap rises a little in England (13.6 to 15.5) and East and West Sussex, and is flat but highest in Brighton and Hove (about 18.5). The gap on arrival is flat, highest in Brighton and Hove. The progress gap widens in England (0.58 to 0.73) and most in East Sussex (0.74 to 0.95)."
+d <- G3[area %in% A4][, `:=`(yr = yr(year), measure = factor(M_LAB[measure], M_LAB[M_ORD]), area = factor(area, A4))]
+ggplot(d, aes(yr, gap, colour = area)) + geom_line(aes(linetype = area == "England"), linewidth = 0.7) + geom_point(size = 1.9) + scale_linetype_manual(values = c(`FALSE` = "solid", `TRUE` = "22"), guide = "none") +
+  facet_wrap(~measure, scales = "free_y", ncol = 2) + scale_colour_manual(values = AREA_COL, name = NULL) +
+  scale_x_continuous(breaks = c(2019, 2023, 2024, 2025)) + expand_limits(y = 0) +
+  labs(x = NULL, y = "Gap: disadvantaged pupils behind") + theme_note()
+```
+
+```{r tbl-gap3}
+#| echo: false
+#| tbl-cap: "Each measure for the three pupil groups in 2023/24, the latest year with Progress 8, and the gap then and in 2018/19. Absence is % of sessions; Attainment 8 is points; Progress 8 and the attainment predicted from KS2 are grades per subject. The change is the gap's change since 2018/19; for absence, the ratio is disadvantaged pupils' absence over other pupils'. In 2024/25 the absence gap was 6.8 points in England, 9.9 in Brighton and Hove, 8.5 in East Sussex and 8.3 in West Sussex."
+T3 <- dcast(LV[area %in% A4 & year == "202324"], area + measure ~ group, value.var = "value")
+T3 <- merge(T3, G3[year == "202324", .(area, measure, gap, ratio)], by = c("area", "measure"))
+T3 <- merge(T3, G3[year == "201819", .(area, measure, gap0 = gap)], by = c("area", "measure"))
+T3[, `:=`(area = factor(area, A4), measure = factor(measure, M_ORD))]; setorder(T3, area, measure)
+dp <- function(m, x) ifelse(m == "absence" | m == "a8", sprintf("%.1f", x), ifelse(m == "arrive", sprintf("%.2f", x), sprintf("%+.2f", x)))
+kable(T3[, .(Area = as.character(area), Measure = M_SHORT[as.character(measure)],
+             `All pupils` = dp(measure, `All pupils`), Disadvantaged = dp(measure, Disadvantaged), `Non-disadvantaged` = dp(measure, `Non-disadvantaged`),
+             `Gap 2018/19` = ifelse(measure %in% c("absence", "a8"), sprintf("%.1f", gap0), sprintf("%.2f", gap0)),
+             `Gap 2023/24` = ifelse(measure %in% c("absence", "a8"), sprintf("%.1f", gap), sprintf("%.2f", gap)),
+             Change = sprintf("%+.0f%%", 100 * (gap / gap0 - 1)),
+             `Absence ratio` = ifelse(is.finite(ratio), sprintf("%.2f", ratio), ""))], align = "llrrrrrrr")
+```
+
+- **The absence gap moved most.** In England it went from
+  `r f1(g3("England", "absence", "201819"))` to `r f1(g3("England", "absence"))`
+  points (`r pch("England", "absence")`). Part of that is everyone's absence
+  rising: as a ratio, disadvantaged pupils went from
+  `r f2(g3("England", "absence", "201819", "ratio"))` to
+  `r f2(g3("England", "absence", "202324", "ratio"))` times other pupils' absence.
+- **The progress gap moved more than the attainment gap.** England's
+  progress gap widened by `r sub("^[+]", "", pch("England", "p8"))` (`r f2(g3("England", "p8", "201819"))`
+  to `r f2(g3("England", "p8"))` grades per subject), its attainment gap by
+  `r sub("^[+]", "", pch("England", "a8"))` (`r f1(g3("England", "a8", "201819"))` to
+  `r f1(g3("England", "a8"))` points). The gap on arrival barely moved
+  (`r f2(g3("England", "arrive", "201819"))` to `r f2(g3("England", "arrive"))`),
+  so all the widening since 2019 opened during secondary school, the years
+  when absence rose. The attainment gap dilutes it, because about half of
+  it was already there at age 11.
+- **Brighton and Hove has the widest attainment gap of the three**
+  (`r f1(g3("Brighton and Hove", "a8"))` points, `r ordinal3(g3("Brighton and Hove", "a8", v = "rank_gap"))`
+  widest of `r n_las3` authorities), mainly because its gap on arrival is
+  wider (`r f2(g3("Brighton and Hove", "arrive"))` grades per subject against
+  `r f2(g3("England", "arrive"))`). As the next part shows, that comes
+  mostly from its other pupils arriving further ahead, not from its
+  disadvantaged pupils arriving further behind. Its attainment and progress
+  gaps hardly moved after 2019. Its absence ratio didn't either, because
+  disadvantaged pupils' absence there was already high.
+- **East Sussex shows the national pattern most strongly.** Its absence gap
+  (`r pch("East Sussex", "absence")`) and its progress gap
+  (`r pch("East Sussex", "p8")`, to `r f2(g3("East Sussex", "p8"))`,
+  `r ordinal3(g3("East Sussex", "p8", v = "rank_gap"))` widest of `r n_las3`) widened most of the three. Its pupils arrive with a
+  gap about England's size, so more of its attainment gap opens in secondary.
+  West Sussex sits in between.
+
+#### Who makes a gap: disadvantaged pupils doing worse, or others doing better?
+
+A wide gap can mean two different things. Disadvantaged pupils may be doing
+worse than disadvantaged pupils elsewhere. Or other pupils may be doing
+better than other pupils elsewhere. Comparing each group with the same
+group in England splits an area's gap exactly into the two. For area $a$,
+with $N$ and $D$ the results of non-disadvantaged and disadvantaged pupils
+(for absence, lower counts as better) and $E$ England:
+
+$$\underbrace{(N_a - D_a) - (N_E - D_E)}_{\text{gap wider than England's}} = \underbrace{(N_a - N_E)}_{\text{others doing better}} + \underbrace{(D_E - D_a)}_{\text{disadvantaged doing worse}}.$$
+
+```{r fig-gap3-who}
+#| echo: false
+#| fig-height: 7.4
+#| fig-width: 9
+#| fig-cap: !expr cap_who
+#| fig-alt: "Four scatter plots of local authorities. In each, points spread along the diagonal more than across it, but for Progress 8 and absence the spread is mostly up and down: authorities differ most in how disadvantaged pupils do. Brighton and Hove sits right of zero and below the diagonal for Attainment 8 and arrival, and below zero for absence; East Sussex sits below and left of zero for attainment and progress."
+S <- G3[year == "202324"][, `:=`(m = factor(M_SHORT[measure], M_SHORT[M_ORD]), sus = area %in% SUSSEX_LAS)]
+S[, `:=`(x = better_non, y = better_dis)]
+ggplot(S[area != "England"], aes(x, y)) +
+  geom_abline(slope = 1, intercept = 0, colour = GREY, linetype = "dashed", linewidth = 0.4) +
+  geom_hline(yintercept = 0, colour = LIGHT) + geom_vline(xintercept = 0, colour = LIGHT) +
+  geom_point(data = S[area != "England" & !sus], colour = GREY, alpha = 0.45, size = 1.3) +
+  geom_point(data = S[(sus)], aes(colour = area), size = 2.8) + geom_point(data = S[area == "England"], shape = 4, size = 3, stroke = 1.2, colour = INK) +
+  ggrepel::geom_text_repel(data = S[(sus) | area == "England"], aes(label = fifelse(area == "England", "", area), colour = area), size = 3.1, min.segment.length = 0, seed = 1, show.legend = FALSE) +
+  facet_wrap(~m, scales = "free", ncol = 2) + scale_colour_manual(values = AREA_COL, guide = "none") +
+  labs(x = "Non-disadvantaged pupils: better than England's (+) or worse (-)", y = "Disadvantaged pupils: better than England's (+) or worse (-)") + theme_note()
+```
+
+Across all `r n_las3` authorities, which of the two parts goes with wider
+gaps? Regressing each part on the authority's gap gives its share of the
+differences between authorities. The two shares add up to one.
+
+```{r fig-gap3-share}
+#| echo: false
+#| fig-height: 4.6
+#| fig-width: 9
+#| fig-cap: !expr cap_share
+#| fig-alt: "Dot-and-interval chart in two panels with four rows each. For absence and Progress 8, the disadvantaged share is about 1 or more and the non-disadvantaged share about zero or below. For Attainment 8 the disadvantaged share is about two-thirds. For the gap on arrival the non-disadvantaged share is about two-thirds in levels."
+SH <- CR[year == "202324", .(row = M_SHORT[measure], group = fifelse(grepl("^Non", part), "Non-disadvantaged", "Disadvantaged"), b, se,
+                             panel = fifelse(grepl("^Level", kind), "Gap against England, 2023/24", "Change in the gap, 2018/19 to 2023/24"))]
+SH[, row := factor(row, M_SHORT[M_ORD])]; setorder(SH, row)
+SH[, row := as.character(row)]
+ci_plot(SH, "Share of the difference in gaps between authorities")
+```
+
+```{r tbl-gap3-share}
+#| echo: false
+#| tbl-cap: "The shares behind the chart, with 95% intervals, for every year: gaps against England (levels) and the change since 2018/19 (change). A share above 100% for one group means the other group's results move the opposite way, narrowing the gap."
+TS3 <- dcast(CR, kind + measure + year ~ part, value.var = c("b", "lo", "hi"))
+setnames(TS3, function(x) sub("_Non-disadvantaged pupils doing better", "_non", sub("_Disadvantaged pupils doing worse", "_dis", x)))
+TS3[, measure := factor(measure, M_ORD)]; setorder(TS3, -kind, measure, year)
+kable(TS3[, .(Comparison = fifelse(grepl("^Level", kind), "Level against England", "Change since 2018/19"), Measure = M_SHORT[as.character(measure)], Year = yl3(year),
+              `From others doing better` = sprintf("%s (%s to %s)", pc0(b_non), pc0(lo_non), pc0(hi_non)),
+              `From disadvantaged doing worse` = sprintf("%s (%s to %s)", pc0(b_dis), pc0(lo_dis), pc0(hi_dis)))], align = "lllrr")
+```
+
+For authority $a$, with $N_a$ and $D_a$ the two parts above and
+$G_a = N_a + D_a$ its gap against England (or its change since 2018/19):
+
+$$N_a = \beta_N G_a + \alpha_N + e_a, \qquad D_a = \beta_D G_a + \alpha_D + u_a, \qquad \beta_N + \beta_D = 1.$$
+
+```r
+lm(from_non ~ g, data = LA)        # R/68: share from others doing better
+lm(from_dis ~ g, data = LA)        # share from disadvantaged pupils doing worse
+sandwich::vcovHC(fit, type = "HC1")
+```
+
+- **Across England, gaps differ mostly because disadvantaged pupils'
+  results differ.** About `r pc0(cr("a8", "^Dis"))` of the differences in
+  attainment gaps between authorities come from disadvantaged pupils
+  (`r cri("a8", "^Dis")`). For the progress gap it is all of it
+  (`r cri("p8", "^Dis")`): where other pupils make more progress,
+  disadvantaged pupils tend to make even more, as in London. The absence gap
+  is the same, at `r cri("absence", "^Dis")`: where disadvantaged pupils'
+  absence is high, other pupils' is a little high too.
+- **The gap on arrival is the exception.** About
+  `r pc0(cr("arrive", "^Non"))` of the differences in it come from
+  non-disadvantaged pupils arriving further ahead (`r cri("arrive", "^Non")`).
+  That reflects who lives in an area more than what its secondary schools do.
+- **The widening since 2019 came from disadvantaged pupils falling back.**
+  In England, disadvantaged pupils' Attainment 8 fell by
+  `r f1(-CW[area == "England" & measure == "a8" & to == "202324", better_dis])`
+  points from 2018/19 to 2023/24, other pupils' by
+  `r f1(-CW[area == "England" & measure == "a8" & to == "202324", better_non])`.
+  Across authorities, the widening of the progress gap and of the absence
+  gap comes wholly from disadvantaged pupils
+  (`r cri("p8", "^Dis", "Change since 2018/19")` and
+  `r cri("absence", "^Dis", "Change since 2018/19")`).
+
+```{r fig-gap3-local}
+#| echo: false
+#| fig-height: 7.6
+#| fig-width: 9.5
+#| fig-cap: "Each pupil group in the three Sussex authorities against the same group in England, by year: to the right of zero they do better than England's (for absence, lower absence is better). The line joins disadvantaged and non-disadvantaged pupils: the gap is wider than England's by however far the non-disadvantaged dot sits to the right of the disadvantaged one. Attainment 8 in points, absence in percentage points, the others in grades per subject. Sources as above."
+#| fig-alt: "A grid of dot charts: rows for Brighton and Hove, East Sussex and West Sussex, columns for absence, Attainment 8, arrival and Progress 8, four years each. In Brighton and Hove, non-disadvantaged pupils are right of zero for Attainment 8 and arrival in every year, while disadvantaged pupils are left of zero in most years; for absence both groups are left of zero, disadvantaged pupils much further. In East Sussex, both groups are left of zero for attainment and progress, disadvantaged pupils further left."
+gap_split_plot(LV, SUSSEX_LAS)
+```
+
+```{r tbl-gap3-split}
+#| echo: false
+#| tbl-cap: "How much wider each Sussex authority's gap is than England's, split into others doing better and disadvantaged pupils doing worse (the two add up), in 2023/24 and on average over the years each measure has (2018/19, 2022/23, 2023/24, and 2024/25 for absence and Attainment 8). Units as in the table above; a negative part narrows the gap."
+f_ <- function(m, x) ifelse(m %in% c("absence", "a8"), sprintf("%+.1f", x), sprintf("%+.2f", x))
+TL <- merge(G3[area %in% SUSSEX_LAS & year == "202324", .(area, measure, ex1 = excess, n1 = from_non, d1 = from_dis)],
+            AV[area %in% SUSSEX_LAS, .(area, measure, years, exa = excess, na = from_non, da = from_dis)], by = c("area", "measure"))
+TL[, `:=`(area = factor(area, SUSSEX_LAS), measure = factor(measure, M_ORD))]; setorder(TL, area, measure)
+kable(TL[, .(Area = as.character(area), Measure = M_SHORT[as.character(measure)],
+             `2023/24: wider by` = f_(measure, ex1), `from others doing better` = f_(measure, n1), `from disadvantaged doing worse` = f_(measure, d1),
+             `Average: wider by` = f_(measure, exa), ` from others doing better` = f_(measure, na), ` from disadvantaged doing worse` = f_(measure, da))],
+      align = "llrrrrrr")
+```
+
+- **Brighton and Hove: both, but in different places.** Its
+  non-disadvantaged pupils do better than England's in every year, by
+  `r f1(av("Brighton and Hove", "a8", "from_non"))` Attainment 8 points on
+  average, mostly because they arrive further ahead: they account for
+  `r pc0(av("Brighton and Hove", "arrive", "from_non") / av("Brighton and Hove", "arrive", "excess"))`
+  of its wider gap on arrival. Its disadvantaged pupils arrive close to
+  England's disadvantaged pupils but usually make less progress. They account
+  for `r pc0(av("Brighton and Hove", "p8", "from_dis") / av("Brighton and Hove", "p8", "excess"))`
+  of its wider progress gap. In 2023/24 the wider attainment gap came mostly
+  from other pupils doing better (`r f1(g3("Brighton and Hove", "a8", v = "from_non"))`
+  of `r f1(g3("Brighton and Hove", "a8", v = "excess"))` points). In the other
+  years it came mostly from disadvantaged pupils doing worse. Over the four
+  years it is close to half and half
+  (`r f1(av("Brighton and Hove", "a8", "from_non"))` and
+  `r f1(av("Brighton and Hove", "a8", "from_dis"))`).
+- **Absence in Brighton and Hove runs the other way.** Disadvantaged pupils'
+  absence is well above England's disadvantaged pupils'
+  (`r f1(lv("Brighton and Hove", "Disadvantaged", "absence"))`% against
+  `r f1(lv("England", "Disadvantaged", "absence"))`% in 2023/24), and other
+  pupils' is above England's too (`r f1(lv("Brighton and Hove", "Non-disadvantaged", "absence"))`%
+  against `r f1(lv("England", "Non-disadvantaged", "absence"))`%), which
+  narrows the gap a little. So the wider absence gap comes entirely from
+  disadvantaged pupils missing more school.
+- **East and West Sussex: disadvantaged pupils doing worse.** In East
+  Sussex, other pupils do a little worse than England's
+  (`r f1(av("East Sussex", "a8", "from_non"))` Attainment 8 points on
+  average) and disadvantaged pupils much worse
+  (`r f1(-av("East Sussex", "a8", "from_dis"))`), most of it in progress. West
+  Sussex is similar but milder.
+- **Caveat.** A single year's figures for a few hundred disadvantaged
+  pupils move by about a point of Attainment 8 from chance alone, so read
+  across the years. The absence groups (FSM in the last six years) leave out
+  looked-after children, who are in the KS4 disadvantaged group.
+
+**What other research has found.** The attainment gap is heavily studied.
+The Education Policy Institute measures it in months of learning: 19.0
+months at GCSE in 2025, up from 18 in 2019 (EPI, 2026). The absence gap is
+well documented too (DfE publishes absence by free school meals, and EPI's
+series on post-pandemic absence follows it). Work on how the two interact
+is newer. EPI's *Breaking down the gap* (2025) found that absence accounts
+for the whole widening of the GCSE gap from 2019 to 2023, and that with
+equal absence the gap would be about four months smaller. EPI and EEF's
+*Growing Apart* (2026) put absence at about a fifth of the gap at KS2 and a
+third at KS4, and found that 44% of the GCSE gap is already there at age 11,
+in line with the gap on arrival here. Dräger, Klein and Sosu (2026) show
+that absence carries part of the effect of family background on
+attainment. Klein and Sosu (2024) find that absence does more harm to
+lower-income pupils, which matches the steeper link between absence and progress for
+disadvantaged pupils within schools above. The progress gap has had less attention as a gap in its own
+right. EPI (2017) found disadvantaged pupils fall about two months further
+behind in each year of secondary school, and DfE's *Against the odds*
+looked at schools where disadvantaged pupils make good progress. We have
+not found the split used here, into the two groups and their England
+peers, applied to the three gaps by authority. That does not mean nobody
+has done it.
+
+#### Lower-attaining classmates, or more disadvantaged schools? {#sec-peer-effect}
+
+```{r peer-setup}
+#| include: false
+# Built by R/69_peer_effect.R from published school data (DfE KS4 performance, school absence)
+PE <- readRDS(here::here("data", "peer_effect.rds")); PEE <- as.data.table(PE$est); PEPI <- as.data.table(PE$epi)
+pe <- function(s, g, t, v = "b") PEE[grepl(s, spec) & group == g & grepl(t, term)][[v]]
+pei <- function(s, g, t) sprintf("%+.2f (%+.2f to %+.2f)", pe(s, g, t), pe(s, g, t, "lo"), pe(s, g, t, "hi"))
+epi_m <- function(t, y) PEPI[grepl(t, term) & year == y, months]
+cap_pe <- paste0("Progress 8 (grades per subject) per standard deviation of each school characteristic, for all, disadvantaged and non-disadvantaged pupils, in four models: school mean KS2 alone (the term behind EPI's peer effect), the share of disadvantaged pupils alone, both, and both with school absence. ", format(PEE[group == "Disadvantaged", obs][1], big.mark = ","), " school-years for disadvantaged pupils, 2021/22 to 2023/24, year fixed effects, weighted by the group's pupils, 95% intervals clustered by school. One standard deviation is ", sprintf("%.1f", PE$sds$fsm6), " points of the share of disadvantaged pupils, ", sprintf("%.1f", PE$sds$ks2_c), " KS2 scaled-score points and ", sprintf("%.1f", PE$sds$absence), " points of absence. Filled dots: different from zero.")
+```
+
+The Education Policy Institute's *Breaking down the gap* (2025) reports that
+disadvantaged pupils fall further behind when they attend schools with
+lower-attaining intakes, and that this "peer effect" adds over a month to
+the GCSE gap. That seems to contradict an earlier finding of this work
+([*How to Pull the Right Lever*](https://adamdennett.github.io/school_attainment_tool/)):
+at the same prior attainment and absence, disadvantaged pupils do *better*
+in schools with more disadvantaged pupils. The two are about different
+things, and both show up in published data.
+
+**Where EPI's figure comes from.** EPI split the 2023 GCSE gap with an
+Oaxaca-Blinder decomposition of a pupil-level model. The model includes each
+pupil's own KS2 results, absence, SEND, EAL, ethnicity, gender and month of
+birth, and four school terms: *cohort attainment* (the mean prior attainment
+of the school's year group), school type, school size and region. The
+"peer effect" is the *explained* part for cohort attainment:
+disadvantaged pupils' schools have lower cohort attainment, multiplied by
+how much cohort attainment goes with results for pupils in general. It was
+`r sprintf("%.2f", epi_m("Cohort", 2023))` of `r f1(epi_m("Whole", 2023))`
+months in 2023 (`r sprintf("%.2f", epi_m("Cohort", 2019))` in 2019). Three
+points follow.
+
+- **The model has no share of disadvantaged pupils.** It never tests the
+  variable behind the Right Lever finding.
+- **It uses the same rate for everyone.** It shows that disadvantaged
+  pupils are more often in lower-attaining year groups, not that such year
+  groups hold disadvantaged pupils back more. Any difference in the rate
+  between groups is in EPI's "uneven effects of characteristics", which is
+  reported only as a total.
+- **EPI's school type term points the other way.** It narrows the gap, by
+  `r sprintf("%.2f", -epi_m("School type", 2023))` months in 2023 against
+  `r sprintf("%.2f", -epi_m("School type", 2019))` in 2019. EPI reads it as schools
+  with a higher intake of disadvantaged pupils being better able to
+  mitigate disadvantage, which is close to the Right Lever finding.
+
+**Both in one model.** Progress 8 is already adjusted pupil by pupil for
+KS2, as EPI's model is. So a school-level model of Progress 8 can hold the
+year group's mean KS2 and its share of disadvantaged pupils constant
+together.
+
+```{r fig-peer}
+#| echo: false
+#| fig-height: 6.4
+#| fig-width: 9
+#| fig-cap: !expr cap_pe
+#| fig-alt: "Dot-and-interval chart in four panels. School mean KS2 alone goes with more progress for every group. The share of disadvantaged pupils alone goes with less progress for all and non-disadvantaged pupils but none for disadvantaged pupils. With both, disadvantaged pupils make more progress where the share is higher and where mean KS2 is higher. With school absence added, the mean KS2 term falls to about zero for every group, the share of disadvantaged pupils stays positive for disadvantaged pupils, and absence is strongly negative."
+PD <- PEE[, .(row = term, group, b, se, panel = factor(spec, unique(PEE$spec)))]
+PD[, row := factor(row, c("Share of disadvantaged pupils", "School mean KS2 (cohort attainment)", "School absence"))]; setorder(PD, row)
+PD[, row := as.character(row)]
+ci_plot(PD, "Change in Progress 8 per standard deviation (grades per subject)", wrap = 24)
+```
+
+```{r tbl-peer}
+#| echo: false
+#| tbl-cap: "The estimates behind the chart: Progress 8 per standard deviation (95% interval clustered by school), 2021/22 to 2023/24."
+TP <- dcast(PEE[, .(spec = factor(spec, unique(PEE$spec)), term, group, v = sprintf("%+.3f (%+.3f to %+.3f)", b, lo, hi))], spec + term ~ group, value.var = "v")
+kable(TP[, .(Model = as.character(spec), Term = term, `All pupils`, Disadvantaged, `Non-disadvantaged`)], align = "llrrr")
+```
+
+For school $s$ in year $t$, with each characteristic standardised across
+school-years:
+
+$$P8_{gst} = \beta_1\,\text{disadvantaged share}_{st} + \beta_2\,\overline{KS2}_{st} + \beta_3\,\text{absence}_{st} + \tau_t + e_{gst},$$
+
+for pupil group $g$, weighted by the group's pupils.
+
+```r
+fixest::feols(p8_dis ~ z_fsm + z_ks2 + z_abs | tp, data = S, weights = ~n_dis, cluster = ~URN)   # R/69
+```
+
+- **EPI's term shows up here too.** On its own, a year group with mean KS2
+  a standard deviation higher goes with
+  `r pei("School KS2 only", "Disadvantaged", "KS2")` grades per subject more
+  progress for disadvantaged pupils.
+- **So does the Right Lever finding.** At the same mean KS2, a share of
+  disadvantaged pupils a standard deviation higher goes with
+  `r pei("^Both$", "Disadvantaged", "Share")` more progress for disadvantaged
+  pupils, while other pupils make less (`r pei("^Both$", "Non-disadvantaged", "Share")`).
+  The two school measures are strongly correlated (r =
+  `r sprintf("%.2f", PE$sds$r_fsm_ks2)`), so a model with only one of them
+  mixes in the other.
+- **On its own, a more disadvantaged school carries no penalty for
+  disadvantaged pupils.** They make no less progress in more disadvantaged schools
+  (`r pei("Share disadvantaged only", "Disadvantaged", "Share")`) when
+  nothing else is held constant.
+- **The cohort-attainment term disappears with school absence; the share
+  of disadvantaged pupils does not.** With the school's absence in the
+  model, mean KS2 goes to `r pei("with school absence", "Disadvantaged", "KS2")`
+  for disadvantaged pupils. The share of disadvantaged pupils stays at
+  `r pei("with school absence", "Disadvantaged", "Share")`. EPI holds each pupil's own
+  absence constant, but not the attendance of the school around them.
+  Some of what it calls a peer effect may be a school's attendance. The
+  school's absence includes disadvantaged pupils' own, so this is a
+  pointer rather than proof.
+- **The models differ.** The Right Lever model holds constant the school's
+  mean KS2 across all pupils. At the same mean, a school with more
+  disadvantaged pupils has pupils in both groups with higher KS2 results
+  of their own, which could lift the share's coefficient by itself.
+  Progress 8 makes the KS2 adjustment for each pupil, so that does not
+  arise here, and the share of disadvantaged pupils still goes with more
+  progress for disadvantaged pupils.
+- **Caveats on both.** Coefficients on a school's mean prior attainment,
+  with each pupil's own prior attainment held constant, are known to be
+  overstated. KS2 measures ability with error, and the school mean picks up
+  the rest: a "phantom" composition effect (Harker and Tymms, 2004;
+  Televantou and others, 2015). Families also choose schools on things the
+  data do not record. An Oaxaca "explained" share is a way of dividing up a
+  gap, not a causal effect, and these school-level models are associations
+  too. EPI's 16 to 19 result (a third of a grade) is about sixth forms and
+  colleges, which admit students on their GCSE results.
+
 ::: {.callout-important}
 ## An answer, of sorts
 - **The rise is mostly a national shift, not something individual schools
@@ -1257,6 +1646,12 @@ sandwich::vcovCL(fit, cluster = ~ URN, type = "HC1")
   per subject, mostly in maths), but it fell on disadvantaged pupils,
   and it accounts for much of the widening of their gap
   ([above](#sec-attainment)).
+- **The widening shows in progress and absence, not on arrival.** Since
+  2019 the absence gap has nearly doubled and the progress gap has widened
+  by about a quarter, while the gap pupils bring from primary school has
+  barely moved. Across authorities, gaps in progress and absence differ
+  because of how disadvantaged pupils do; gaps on arrival differ more
+  because of how other pupils do ([above](#sec-three-gaps)).
 - **It is not mainly that intakes got harder.** Fitting the model to each
   year on that year's own intake, the change in intakes accounts for at most
   a quarter of the rise, and none of it once disadvantage is measured by
@@ -1513,4 +1908,6 @@ published termly statistics.
 - Data: DfE *Pupil absence in schools in England* (school level, 2018/19 and 2021/22 to 2024/25; autumn and spring 2025/26); *Schools, pupils and their characteristics* and *Special educational needs in England*, January 2020 to January 2026; the January 2019 school census (performance tables); consistent financial reporting and academies accounts return, 2024-25; Get Information about Schools; English Indices of Deprivation 2019 (IDACI).
 - Working from home: ONS (2022) [*Homeworking in the UK - regional patterns: 2019 to 2022*](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/employmentandemployeetypes/datasets/homeworkingintheukregionalpatterns), Labour Force Survey, worksheet 4 (occupation); Census 2021 [TS063 occupation](https://www.nomisweb.co.uk/sources/census_2021_bulk), output areas (nomis); Google [COVID-19 Community Mobility Reports](https://www.google.com/covid19/mobility/), 2022 GB file (final release 15 October 2022); DfE *Pupil absence in schools in England*, absence by pupil characteristics, local authorities, 2018/19 and 2024/25. Other studies: Nesta (2023) [*School attendance: analysing causes and impact in pursuit of solutions*](https://www.nesta.org.uk/report/school-attendance-analysing-causes-and-impact-in-pursuit-of-solutions/what-is-driving-increased-absences/); Clifton-Sprigg and James (2024), [Friday absence](https://bera-journals.onlinelibrary.wiley.com/doi/full/10.1002/berj.4066), *British Educational Research Journal* ([summary](https://www.bath.ac.uk/announcements/study-reveals-lower-school-attendance-on-fridays-in-england/)).
 - Attainment: DfE [*Key stage 4 performance*](https://explore-education-statistics.service.gov.uk/find-statistics/key-stage-4-performance) (all state-funded pupil characteristics and geography data, 2018/19 to 2025/26; subject time series, 2009/10 to 2025/26; disadvantage gap index, 2010/11 to 2025/26); DfE *Pupil absence in schools in England* (absence sessions by reason, national, 2006/07 to 2024/25); NFER for Ofqual, [*National Reference Test results digest 2026*](https://www.gov.uk/government/publications/the-national-reference-test-in-2026/national-reference-test-results-digest-2026-accessible) and Ofqual's [*NRT annual statement 2025*](https://www.gov.uk/government/publications/the-national-reference-test-in-2025/national-reference-test-annual-statement-2025).
+- Disadvantage gaps: Education Policy Institute (2025) [*Breaking down the gap*](https://epi.org.uk/publications-and-research/breaking-down-the-gap/) (coverage in [Tes](https://www.tes.com/magazine/news/general/school-absence-key-driver-widening-disadvantage-gap)); EPI (2026) [*Annual report 2026, executive summary*](https://epi.org.uk/annual-report-es-2026); EPI and EEF (2026) [*Growing Apart*](https://educationendowmentfoundation.org.uk/projects-and-evaluation/projects/growing-apart-evolution-of-disadvantage-gap) ([Schools Week](https://schoolsweek.co.uk/almost-half-of-the-disadvantage-gap-locks-in-by-age-11-research/)); EPI [*Examining post-pandemic absences in England (5)*](https://epi.org.uk/publications-and-research/examining-post-pandemic-absences-in-england-5/); EPI (2017) [*Closing the Gap?*](https://dera.ioe.ac.uk/id/eprint/29787/1/Closing-the-Gap_EPI.pdf); Dräger, Klein and Sosu (2026) [*The mediating role of school absenteeism in the socioeconomic achievement gap*](https://strathprints.strath.ac.uk/97231/); Klein and Sosu (2024) [school absence and attainment by socioeconomic status](https://strathprints.strath.ac.uk/85397/); Sosu, Dare, Goodfellow and Klein (2021) [systematic review of socioeconomic status and school absenteeism](https://strathprints.strath.ac.uk/76176/); DfE [*Against the odds*](https://www.gov.uk/government/publications/against-the-odds/against-the-odds-achieving-greater-progress-for-secondary-students-facing-socio-economic-disadvantage). The three gaps and their split by group: R/68_three_gaps.R, from the same DfE KS4 and absence tables as above.
+- Composition effects: Harker, R. and Tymms, P. (2004) The effects of student composition on school outcomes, *School Effectiveness and School Improvement* 15(2); Televantou, I., Marsh, H. W., Kyriakides, L., Nagengast, B., Fletcher, J. and Malmberg, L.-E. (2015) Phantom effects in school composition research, *School Effectiveness and School Improvement* 26(1). EPI's decomposition terms are read from *Breaking down the gap*, figures 7, 9 and A3. Our check: R/69_peer_effect.R, from DfE KS4 performance tables (school level) and school absence, 2021/22 to 2023/24.
 - Ours: `R/08_absence_causes.R` (the absence models), `R/09_absence_change.R` (the panel over time), `R/59_abie_benchmark.R` (this page), `R/65_absence_by_year.R` (the model fitted to each year on its own intake), `R/61_abie_fairness.R` (the fairness tests), `R/62_attendance_benchmarks.R` (the [open dataset](#sec-data)), `R/63_covid_shift_control.R` (before the pandemic and within reach), `R/66_working_from_home.R` (working from home), `R/67_absence_attainment.R` (absence and attainment).

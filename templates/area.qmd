@@ -1054,6 +1054,111 @@ fixest::feols(p8 ~ absence + absence:local | URN + tp, data = P, cluster = ~URN)
   The absence here is the whole school's, not that of the disadvantaged
   pupils alone.
 
+## Three gaps, and who makes them {#three-gaps}
+
+```{r gap3-local-setup}
+#| include: false
+# Published figures only: DfE KS4 performance and pupil absence by local authority, built by R/68_three_gaps.R.
+TG <- readRDS(here::here("data", "three_gaps.rds"))
+G3 <- TG$gaps; AV3 <- TG$avg; LV3 <- TG$lev
+G3_AREAS <- c(OWN_LA, "England")
+g3 <- function(a, m, y = "202324", v = "gap") G3[G3$area == a & G3$measure == m & G3$year == y, ][[v]]
+av3 <- function(a, m, v) AV3[AV3$area == a & AV3$measure == m, ][[v]]
+lv3 <- function(a, g, m, y = "202324") LV3[LV3$area == a & LV3$group == g & LV3$measure == m & LV3$year == y, ]$value
+u3 <- function(m) if (m %in% c("absence", "a8")) "%.1f" else "%.2f"
+# how a group compares with the same group in England, in words (v: positive = better)
+grp3 <- function(m, v, who) {
+  x <- sprintf(u3(m), abs(v))
+  switch(m,
+    absence = sprintf("%s absence is %s points %s their peers in England", who, x, if (v >= 0) "below" else "above"),
+    a8 = sprintf("%s score %s Attainment 8 points %s their peers in England", who, x, if (v >= 0) "above" else "below"),
+    p8 = sprintf("%s make %s grades per subject %s progress than their peers in England", who, x, if (v >= 0) "more" else "less"),
+    arrive = sprintf("%s arrive %s grades per subject %s their peers in England", who, x, if (v >= 0) "ahead of" else "behind"))
+}
+# which part makes the wider gap, on the average over the years
+who3 <- function(n, d, x) {
+  if (x <= 0) return("so the gap is no wider than England's")
+  if (n <= 0) return("so the wider gap comes entirely from disadvantaged pupils doing worse")
+  if (d <= 0) return("so the wider gap comes entirely from other pupils doing better")
+  s <- n / x
+  if (s >= 0.6) sprintf("so the wider gap comes mostly from other pupils doing better (%.0f%%)", 100 * s) else
+    if (s <= 0.4) sprintf("so the wider gap comes mostly from disadvantaged pupils doing worse (%.0f%%)", 100 * (1 - s)) else
+      sprintf("so the wider gap comes about equally from both (%.0f%% from other pupils doing better)", 100 * s)
+}
+M3 <- c(a8 = "Attainment", arrive = "On arrival", p8 = "Progress", absence = "Absence")
+split3 <- function(la, m) {
+  n <- av3(la, m, "from_non"); d <- av3(la, m, "from_dis"); x <- av3(la, m, "excess"); k <- av3(la, m, "years")
+  yy <- G3[G3$area == la & G3$measure == m, ]
+  lead <- sum(yy$from_non > yy$from_dis & yy$excess > 0)
+  sprintf("**%s.** The gap averages %s against England's %s. On average, %s and %s, %s. Other pupils' part was the larger in %d of the %d years.",
+    M3[[m]], sprintf(u3(m), av3(la, m, "gap")), sprintf(u3(m), av3(la, m, "eng_gap")),
+    grp3(m, n, if (m == "absence") "other pupils'" else "other pupils"),
+    grp3(m, -d, if (m == "absence") "disadvantaged pupils'" else "disadvantaged pupils"), who3(n, d, x), lead, k)
+}
+la3_bullet <- function(la) paste0("- **", la, ".** ", paste(vapply(c("a8", "arrive", "p8", "absence"), function(m)
+  paste0(M3[[m]], ": ", sub("^so the wider gap comes ", "", sub("^so the gap is ", "", who3(av3(la, m, "from_non"), av3(la, m, "from_dis"), av3(la, m, "excess"))))), ""), collapse = "; "), ".")
+cap_g3t <- paste0("The three disadvantage gaps and the gap on arrival in ", and_list(G3_AREAS), ": each pupil group in 2023/24, the latest year with Progress 8, and the gap in each year. Absence: state-funded secondary, full year, % of sessions, disadvantaged minus other pupils (FSM in the last six years). Attainment 8 (points) and Progress 8 (grades per subject): other pupils minus disadvantaged (FSM in the last six years, or looked after). Arrival: the attainment predicted from KS2, Attainment 8 over ten less Progress 8. Sources: DfE, Key stage 4 performance; Pupil absence in schools in England.")
+cap_g3p <- paste0("Each pupil group in ", and_list(OWN_LA), " against the same group in England, by year: right of zero is better than England's (for absence, lower absence is better). The line joins disadvantaged and non-disadvantaged pupils: the gap is wider than England's by however far the non-disadvantaged dot sits to the right of the disadvantaged one. Attainment 8 in points, absence in percentage points, the others in grades per subject.")
+cap_g3s <- paste0("How much wider ", and_list(OWN_LA), "'s gaps are than England's, split into other pupils doing better and disadvantaged pupils doing worse (the two add up), in 2023/24 and on average over the years each measure has (2018/19, 2022/23, 2023/24, and 2024/25 for absence and Attainment 8). A negative part narrows the gap.")
+```
+
+There are three disadvantage gaps: in absence, in attainment, and in
+progress, which is the part of the attainment gap that opens during
+secondary school. The rest of the attainment gap is the gap pupils arrive
+with, from KS2. A gap can be wide for two different reasons. Disadvantaged
+pupils may be doing worse than disadvantaged pupils elsewhere, or other
+pupils may be doing better than other pupils elsewhere. Comparing each
+group with the same group in England splits the difference from England's
+gap exactly into those two parts. The method, every authority in England
+and what other research has found are in
+[Three gaps, and who makes them](@@ROOT@@attendance_expectations.qmd#sec-three-gaps).
+`r if (TIER == "district") paste0("DfE publishes these figures by authority, so the figures here are ", PARENT, "'s.") else ""`
+
+```{r tbl-gap3-local}
+#| tbl-cap: !expr cap_g3t
+t3 <- LV3[LV3$area %in% G3_AREAS & LV3$year == "202324", ] |> select(area, measure, group, value) |>
+  tidyr::pivot_wider(names_from = group, values_from = value) |>
+  left_join(G3[G3$area %in% G3_AREAS, ] |> select(area, measure, year, gap) |> tidyr::pivot_wider(names_from = year, values_from = gap, names_prefix = "g"), by = c("area", "measure")) |>
+  mutate(area = factor(area, G3_AREAS), measure = factor(measure, GAP_M_ORD)) |> arrange(area, measure)
+fm3 <- function(m, x) ifelse(is.na(x), "", ifelse(m %in% c("absence", "a8"), sprintf("%.1f", x), ifelse(m == "p8", sprintf("%+.2f", x), sprintf("%.2f", x))))
+fg3 <- function(m, x) ifelse(is.na(x), "", ifelse(m %in% c("absence", "a8"), sprintf("%.1f", x), sprintf("%.2f", x)))
+t3 |> transmute(Area = as.character(area), Measure = GAP_M_SHORT[as.character(measure)],
+                `All pupils` = fm3(measure, `All pupils`), Disadvantaged = fm3(measure, Disadvantaged), `Non-disadvantaged` = fm3(measure, `Non-disadvantaged`),
+                `Gap 2018/19` = fg3(measure, g201819), `Gap 2022/23` = fg3(measure, g202223), `Gap 2023/24` = fg3(measure, g202324), `Gap 2024/25` = fg3(measure, g202425)) |>
+  kt(align = "llrrrrrrr")
+```
+
+```{r fig-gap3-local}
+#| fig-cap: !expr cap_g3p
+#| fig-height: !expr 1.6 + 2.1 * length(OWN_LA)
+#| fig-width: 9.5
+#| fig-alt: "Dot charts, one panel per measure (absence, Attainment 8, arrival from KS2, Progress 8) and a row per authority, four years each: each pupil group's difference from the same group in England, with a line joining disadvantaged and non-disadvantaged pupils."
+gap_split_plot(LV3, OWN_LA)
+```
+
+```{r tbl-gap3-split-local}
+#| tbl-cap: !expr cap_g3s
+G3[G3$area %in% OWN_LA & G3$year == "202324", ] |> select(area, measure, ex1 = excess, n1 = from_non, d1 = from_dis) |>
+  left_join(AV3 |> filter(area %in% OWN_LA) |> select(area, measure, exa = excess, na = from_non, da = from_dis), by = c("area", "measure")) |>
+  mutate(area = factor(area, OWN_LA), measure = factor(measure, GAP_M_ORD)) |> arrange(area, measure) |>
+  mutate(across(c(ex1, n1, d1, exa, na, da), ~ ifelse(measure %in% c("absence", "a8"), sprintf("%+.1f", .x), sprintf("%+.2f", .x)))) |>
+  transmute(Area = as.character(area), Measure = GAP_M_SHORT[as.character(measure)],
+            `2023/24: wider by` = ex1, `from other pupils doing better` = n1, `from disadvantaged doing worse` = d1,
+            `Average: wider by` = exa, `from other pupils doing better ` = na, `from disadvantaged doing worse ` = da) |>
+  kt(align = "llrrrrrr")
+```
+
+`r if (length(OWN_LA) == 1) paste0("In ", OWN_LA, ", against England (averages over the years):\n\n", paste0("- ", vapply(c("a8", "arrive", "p8", "absence"), function(m) split3(OWN_LA, m), ""), collapse = "\n")) else paste(vapply(OWN_LA, la3_bullet, ""), collapse = "\n")`
+- **Across England,** gaps in progress and absence differ between
+  authorities almost entirely because of how disadvantaged pupils do, and
+  attainment gaps about two-thirds so. Gaps on arrival differ more because
+  of how other pupils do, which reflects who lives in an area more than
+  what its secondary schools do.
+- **Caveat.** A single year's figures for a few hundred disadvantaged
+  pupils move by about a point of Attainment 8 from chance alone, so read
+  across the years. The absence groups (FSM in the last six years) leave
+  out looked-after children, who are in the KS4 disadvantaged group.
+
 # Over time
 
 ```{r time-setup}

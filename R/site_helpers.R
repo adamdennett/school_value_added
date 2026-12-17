@@ -507,3 +507,28 @@ map_vars_all <- function() {
   i <- max(which(MAP_VARS$group == "Attendance"))
   bind_rows(MAP_VARS[seq_len(i), ], att_bench_vars() |> select(-short, -src), MAP_VARS[-seq_len(i), ])
 }
+
+# ---- Who makes a disadvantage gap (R/68_three_gaps.R) ---------------------------------
+# Each pupil group against the same group in England, by year, one panel per measure and a row
+# per area: right of zero is better than England's (lower absence counts as better). The line
+# joins disadvantaged and non-disadvantaged pupils; the gap is wider than England's by however
+# far the non-disadvantaged dot sits right of the disadvantaged one. lev is three_gaps.rds$lev.
+GAP_M_ORD <- c("absence", "a8", "arrive", "p8")
+GAP_M_SHORT <- c(absence = "Absence", a8 = "Attainment 8", arrive = "Arrival (from KS2)", p8 = "Progress 8")
+gap_split_plot <- function(lev, areas) {
+  d <- as.data.frame(lev)[lev$area %in% areas, ]
+  yl_ <- function(y) paste0(substr(y, 1, 4), "/", substr(y, 5, 6))
+  d$m <- factor(GAP_M_SHORT[d$measure], GAP_M_SHORT[GAP_M_ORD]); d$area <- factor(d$area, areas)
+  d$yrf <- factor(yl_(d$year), rev(yl_(sort(unique(d$year)))))
+  d$group <- factor(d$group, c("All pupils", "Disadvantaged", "Non-disadvantaged"))
+  k <- c("area", "m", "yrf")
+  s <- merge(setNames(d[d$group == "Disadvantaged", c(k, "better")], c(k, "x")),
+             setNames(d[d$group == "Non-disadvantaged", c(k, "better")], c(k, "xend")), by = k)
+  ggplot(d, aes(better, yrf)) + geom_vline(xintercept = 0, colour = GREY, linewidth = 0.45) +
+    geom_segment(data = s, aes(x = x, xend = xend, y = yrf, yend = yrf), colour = LIGHT, linewidth = 1.6) +
+    geom_point(aes(colour = group), size = 2.4) +
+    facet_grid(area ~ m, scales = "free_x", labeller = labeller(area = label_wrap_gen(12))) +
+    scale_x_continuous(breaks = scales::breaks_pretty(3)) +
+    scale_colour_manual(values = GROUP_COL, name = NULL) + labs(x = "Better than the same group in England (+) or worse (-)", y = NULL) +
+    theme_note() + theme(panel.grid.major.y = element_blank(), legend.position = "top", panel.spacing.x = unit(1.1, "lines"))
+}
